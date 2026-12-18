@@ -7,6 +7,14 @@ name: Compilar Notas
 on:
   push:
     branches: [main]
+    # Un cambio que no toca la app (flujos de prueba, CI, este mismo archivo)
+    # no compila: el APK de la rama apk-prueba se queda quieto mientras Toby
+    # lo esta probando.
+    paths-ignore:
+      - "flujos/**"
+      - "ci/**"
+      - "**.md"
+      - ".github/workflows/cita.yml"
   workflow_dispatch:
 
 permissions:
