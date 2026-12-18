@@ -1700,9 +1700,10 @@ const txPal = () => PAL.map(p => p.tx[isDark() ? 1 : 0]);
    en su orden (Morado, Rosa, Naranja, Menta, Azul), medidos sobre una captura suya.
    Los demas colores siguen definidos para las notas que ya los usaban. */
 const APPLE = ['v', 'p', 'o', 'm', 'b'];
-const txPick = () => APPLE.map(k => PAL.find(p => p.k === k).tx[isDark() ? 1 : 0]);
+/* La paleta entera, no solo los cinco de Apple: Toby la queria completa. */
+const txPick = () => PAL.map(p => p.tx[isDark() ? 1 : 0]);
 const hlPal = () => PAL.map(p => p.bg[isDark() ? 1 : 0]);
-const hlPick = () => APPLE.map(k => PAL.find(p => p.k === k).bg[isDark() ? 1 : 0]);
+const hlPick = () => PAL.map(p => p.bg[isDark() ? 1 : 0]);
 function fgForHl(hex) { const p = PAL.find(x => x.bg[0] === hex || x.bg[1] === hex); return p ? (isDark() ? '#f5f5f7' : '#1c1c1e') : inkOn(hex); }
 function fixHlContrast() {
   doc().querySelectorAll('[style*="background"]').forEach(el => {
@@ -2171,6 +2172,8 @@ doc().addEventListener('paste', e => {
   onEdit();
 });
 const COLS = PAL.map(p => [p.k, p.n, p.bg[0], p.bg[1]]).concat([['n', 'Sin fondo', 'transparent', 'transparent']]);
+/* El mismo boton de color sirve para la letra y para el fondo del bloque. */
+let CMODE = 'letra';
 function blockMenu(h) {
   const el = h.parentElement, isT = el.classList.contains('tblwrap'), isF = el.classList.contains('fold'); const m = $('#menu'); const items = [];
   if (!isT) items.push(['sw']);
@@ -2353,7 +2356,9 @@ function panel(t) {
   if (t === 'H') p.innerHTML = '<div class="cap3">TÍTULO</div><div class="hs"><span data-h="H1">H1</span><span data-h="H2">H2</span><span data-h="H3">H3</span><span data-h="H4">H4</span><span data-h="H5">H5</span><span data-h="H6">H6</span><span data-h="P">Texto</span><button class="pill" id="hcopy">Copiar enlace aquí</button></div>';
   else if (t === 'emoji') p.innerHTML = '<div class="cap3">EMOJI</div><div class="emg">' + EMOJIS.map(x => `<span>${x}</span>`).join('') + '</div>';
   else if (t === 'bg') p.innerHTML = '<div class="cap3">FONDO DEL PÁRRAFO</div><div class="sw" id="swg">' + COLS.map(c => `<i data-c="${c[0]}" aria-label="${c[1]}" style="background:${c[0] === 'n' ? 'transparent' : 'var(--cd-' + c[0] + ')'};${c[0] === 'n' ? 'box-shadow:inset 0 0 0 1px var(--line)' : ''}"></i>`).join('') + '</div>';
-  else if (t === 'brush') p.innerHTML = `<div class="phead"><span class="cap3" id="capc">COLOR DE TEXTO</span><button class="pill" id="pst" data-p="fc">DESACTIVADO</button></div><div class="sw" id="swc">${txPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`;
+  else if (t === 'brush') p.innerHTML = `<div class="phead"><span class="cap3" id="capc">COLOR</span><button class="pill" id="cml" data-m="letra" style="${CMODE === 'letra' ? 'border-color:var(--a);color:var(--a)' : ''}">LETRA</button><button class="pill" id="cmf" data-m="fondo" style="${CMODE === 'fondo' ? 'border-color:var(--a);color:var(--a)' : ''}">FONDO</button></div>` + (CMODE === 'fondo'
+    ? '<div class="sw" id="swg">' + COLS.map(c => `<i data-c="${c[0]}" aria-label="${c[1]}" style="background:${c[0] === 'n' ? 'transparent' : 'var(--cd-' + c[0] + ')'};${c[0] === 'n' ? 'box-shadow:inset 0 0 0 1px var(--line)' : ''}"></i>`).join('') + '</div>'
+    : `<div class="sw" id="swc">${txPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`);
   else { const hs = hlPick(); p.innerHTML = `<div class="phead"><span class="cap3" id="caph">RESALTADOR</span><button class="pill" id="psh" data-p="hl">DESACTIVADO</button></div><div class="sw" id="swh">${hs.map(c => `<i data-c="${c}" style="background:${c};color:${fgForHl(c)};text-align:center"><span style="font-style:normal;font-weight:700;font-size:15px;line-height:32px">A</span></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`; }
   p.classList.remove('hidden'); p.onpointerdown = e => e.preventDefault(); markColors();
   p.querySelectorAll('[data-h]').forEach(x => x.onclick = () => { exec('formatBlock', x.dataset.h); closeMenus(); });
@@ -2366,6 +2371,7 @@ function panel(t) {
   };
   p.querySelectorAll('.emg span').forEach(x => x.onclick = () => { exec('insertText', x.textContent); });
   p.querySelectorAll('#swc i').forEach(x => x.onclick = () => { if (x.dataset.c === 'n') { setTextColor(null); markColors(); markActive(); return; } setTextColor(x.dataset.c); });
+  p.querySelectorAll('#cml,#cmf').forEach(b => b.onclick = () => { CMODE = b.dataset.m; const pn = $('#panel'); pn.dataset.t = ''; panel('brush'); });
   p.querySelectorAll('#swg i').forEach(x => x.onclick = () => { setBlockColor(x.dataset.c); markColors(); markActive(); });
   const pf = p.querySelector('#pst'); if (pf) pf.onclick = () => { setTextColor(null); };
   const ph = p.querySelector('#psh'); if (ph) ph.onclick = () => {
