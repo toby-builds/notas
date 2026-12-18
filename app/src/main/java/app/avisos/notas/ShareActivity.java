@@ -29,7 +29,7 @@ public class ShareActivity extends android.app.Activity {
             new java.lang.Thread(new java.lang.Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda1
                 @Override // java.lang.Runnable
                 public final void run() {
-                    this.f$0.m9lambda$onCreate$1$appavisosnotasShareActivity(intent, arrayList);
+                    ShareActivity.this.m9lambda$onCreate$1$appavisosnotasShareActivity(intent, arrayList);
                 }
             }).start();
         } else {
@@ -61,7 +61,7 @@ public class ShareActivity extends android.app.Activity {
         runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda0
             @Override // java.lang.Runnable
             public final void run() {
-                this.f$0.m8lambda$onCreate$0$appavisosnotasShareActivity(strSave, zStartsWith);
+                ShareActivity.this.m8lambda$onCreate$0$appavisosnotasShareActivity(strSave, zStartsWith);
             }
         });
     }

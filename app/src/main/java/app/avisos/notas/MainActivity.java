@@ -89,7 +89,7 @@ public class MainActivity extends android.app.Activity {
             app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$2$$ExternalSyntheticLambda0
                 @Override // java.lang.Runnable
                 public final void run() {
-                    this.f$0.m1lambda$onPermissionRequest$0$appavisosnotasMainActivity$2(permissionRequest);
+                    MainActivity.this.m1lambda$onPermissionRequest$0$appavisosnotasMainActivity$2(permissionRequest);
                 }
             });
         }
@@ -233,7 +233,7 @@ public class MainActivity extends android.app.Activity {
         this.wv.evaluateJavascript("(window.notasBack?window.notasBack():false)", new android.webkit.ValueCallback() { // from class: app.avisos.notas.MainActivity$$ExternalSyntheticLambda0
             @Override // android.webkit.ValueCallback
             public final void onReceiveValue(java.lang.Object obj) {
-                this.f$0.m0lambda$onKeyDown$0$appavisosnotasMainActivity((java.lang.String) obj);
+                MainActivity.this.m0lambda$onKeyDown$0$appavisosnotasMainActivity((java.lang.String) obj);
             }
         });
         return true;
@@ -277,7 +277,7 @@ public class MainActivity extends android.app.Activity {
                 app.avisos.notas.MainActivity.this.wv.post(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$3$$ExternalSyntheticLambda0
                     @Override // java.lang.Runnable
                     public final void run() {
-                        this.f$0.m2lambda$ping$0$appavisosnotasMainActivity$3();
+                        MainActivity.this.m2lambda$ping$0$appavisosnotasMainActivity$3();
                     }
                 });
             }
@@ -356,7 +356,7 @@ public class MainActivity extends android.app.Activity {
             app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda4
                 @Override // java.lang.Runnable
                 public final void run() {
-                    this.f$0.m3lambda$js$0$appavisosnotasMainActivity$Bridge(str);
+                    MainActivity.this.m3lambda$js$0$appavisosnotasMainActivity$Bridge(str);
                 }
             });
         }
@@ -682,13 +682,13 @@ public class MainActivity extends android.app.Activity {
                 app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda0
                     @Override // java.lang.Runnable
                     public final void run() {
-                        this.f$0.m6lambda$shareOut$1$appavisosnotasMainActivity$Bridge(intent);
+                        MainActivity.this.m6lambda$shareOut$1$appavisosnotasMainActivity$Bridge(intent);
                     }
                 });
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda1
                     @Override // java.lang.Runnable
                     public final void run() {
-                        this.f$0.m7lambda$shareOut$2$appavisosnotasMainActivity$Bridge(file4);
+                        MainActivity.this.m7lambda$shareOut$2$appavisosnotasMainActivity$Bridge(file4);
                     }
                 }, 600000L);
                 return "OK|" + arrayList.size() + "|" + (length / 1024) + "|" + ((java.lang.Object) sb) + "tipo " + intent.getType();
@@ -736,7 +736,7 @@ public class MainActivity extends android.app.Activity {
             app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda3
                 @Override // java.lang.Runnable
                 public final void run() {
-                    this.f$0.m5lambda$prompt$4$appavisosnotasMainActivity$Bridge(z, cipher, str);
+                    MainActivity.this.m5lambda$prompt$4$appavisosnotasMainActivity$Bridge(z, cipher, str);
                 }
             });
         }
@@ -751,7 +751,7 @@ public class MainActivity extends android.app.Activity {
                 subtitle.setNegativeButton("Usar contraseña", app.avisos.notas.MainActivity.this.getMainExecutor(), new android.content.DialogInterface.OnClickListener() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda2
                     @Override // android.content.DialogInterface.OnClickListener
                     public final void onClick(android.content.DialogInterface dialogInterface, int i) {
-                        this.f$0.m4lambda$prompt$3$appavisosnotasMainActivity$Bridge(dialogInterface, i);
+                        MainActivity.this.m4lambda$prompt$3$appavisosnotasMainActivity$Bridge(dialogInterface, i);
                     }
                 });
                 subtitle.build().authenticate(new android.hardware.biometrics.BiometricPrompt.CryptoObject(cipher), new android.os.CancellationSignal(), app.avisos.notas.MainActivity.this.getMainExecutor(), new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() { // from class: app.avisos.notas.MainActivity.Bridge.1
