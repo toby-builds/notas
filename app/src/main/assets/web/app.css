@@ -422,7 +422,7 @@ body.tbedit #panel{display:none!important}
 .search input{background:transparent}
 
 /* --- limpieza del editor: menos cromo, como Apple --- */
-#eddate{display:none}
+.eddate{font-size:13px;color:var(--sub);margin:-4px 0 12px 2px;letter-spacing:0}
 #titleph{display:none}
 .imgb .cap2{display:none}
 #noteicon{width:26px;font-size:20px;opacity:.55}
@@ -460,3 +460,6 @@ body.tbedit #panel{display:none!important}
 .mhead .mi svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mhead .ml{font-size:11px;color:var(--ink)}
 .msep{height:1px;background:var(--line);margin:2px 0 4px}
+.menu .mhead{padding:10px 6px 8px}
+.menu .msep{height:1px;padding:0;margin:4px 16px 6px;background:var(--line)}
+

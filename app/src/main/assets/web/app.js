@@ -2483,7 +2483,7 @@ $('#notemenu').onclick = e => { if (!S.cur) return; const rc = e.currentTarget.g
     {t: 'Escanear', ic: ICO_SCAN, fn: () => { if (window.scanOpen) scanOpen(); }},
     {t: n.pinned ? 'Desfijar' : 'Fijar', ic: ICO_PIN, fn: async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }},
     {t: 'Compartir', ic: ICO_SHARE, fn: () => $('#sharenote').click()}
-  ]}, [`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Compartir', () => $('#sharenote').click()], ['Renombrar', () => renameNote(n)], [n.pinned ? 'Desfijar' : 'Fijar nota', async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }]];
+  ]}, [`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Renombrar', () => renameNote(n)]];
   if (n.by === 'instinct' && !n.seen) items.push(['Deshacer cambio de Instinct', () => instUndo(n)]);
   items.push(['Historial de cambios', () => instHistory(n)]);
   items.push(['Cambiar el icono de la nota', () => $('#noteicon').click()]);
