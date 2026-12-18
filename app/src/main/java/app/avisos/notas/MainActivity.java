@@ -167,8 +167,8 @@ public class MainActivity extends android.app.Activity {
     /* JADX WARN: Code duplicated, block: B:24:0x004b  */
     @Override // android.app.Activity
     protected void onActivityResult(int i, int i2, android.content.Intent intent) {
-        android.net.Uri[] uriArr;
-        android.net.Uri data;
+        android.net.Uri[] uriArr = null;
+        android.net.Uri data = null;
         if (i != 1 || this.chooser == null) {
             return;
         }
@@ -190,7 +190,9 @@ public class MainActivity extends android.app.Activity {
                 }
                 uriArr = uriArr2;
             }
-            uriArr = new android.net.Uri[]{data};
+            if (uriArr == null && data != null) {
+                uriArr = new android.net.Uri[]{data};
+            }
         }
         this.chooser.onReceiveValue(uriArr);
         this.chooser = null;
@@ -481,6 +483,8 @@ public class MainActivity extends android.app.Activity {
                         int i4 = fileInputStream.read(bArr);
                         if (i4 > 0) {
                             byteArrayOutputStream.write(bArr, 0, i4);
+                        } else {
+                            break;
                         }
                     }
                     fileInputStream.close();
