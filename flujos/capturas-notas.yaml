@@ -1,0 +1,39 @@
+# Capturas de la copia de prueba de Notas: primera vez (contraseña), una nota con
+# un enlace pegado, dos ediciones, el historial con la opcion de volver a una
+# version anterior y Ajustes con la exportacion. Cada paso deja su captura; si un
+# toque no encuentra su elemento, el paso se salta y la captura queda igual.
+appId: app.avisos.notas.prueba
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Contraseña"
+    timeout: 90000
+- takeScreenshot: 01-candado
+- tapOn: "Contraseña"
+- inputText: "ClavePrueba2026"
+- takeScreenshot: 02-contrasena-escrita
+- tapOn: "Desbloquear"
+- takeScreenshot: 03-pide-repetir
+- tapOn:
+    text: "Contraseña"
+    index: 1
+    optional: true
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- extendedWaitUntil:
+    visible: "Carpetas|Notas|Buscar en todas las notas"
+    timeout: 60000
+- takeScreenshot: 04-dentro
+- tapOn:
+    text: "Nueva nota"
+    optional: true
+- takeScreenshot: 05-nota-nueva
+- inputText: "Prueba de Notas"
+- takeScreenshot: 06-titulo
+- inputText: "https://es.wikipedia.org/wiki/Caracas"
+- takeScreenshot: 07-enlace-pegado
+- tapOn:
+    text: "Listo|Guardar|‹ Carpetas"
+    optional: true
+- takeScreenshot: 08-tras-guardar
