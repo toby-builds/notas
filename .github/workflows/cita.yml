@@ -31,6 +31,16 @@ jobs:
           git show "FETCH_HEAD:notas-prueba.apk" > apk/notas-prueba.apk
           ls -l apk
 
+      - name: Preparar la evidencia
+        run: |
+          mkdir -p evidencia
+          {
+            echo "workspace: $GITHUB_WORKSPACE"
+            echo "hora: $(date -u)"
+            echo "rama: $GITHUB_REF  commit: $GITHUB_SHA"
+          } > evidencia/registro.txt
+          ls -l apk >> evidencia/registro.txt
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -53,26 +63,29 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: |
-            adb install -r apk/notas-prueba.apk
-            adb shell pm grant com.toby.notas.prueba android.permission.POST_NOTIFICATIONS || true
-            mkdir -p evidencia
-            cd evidencia
-            maestro test ../flujos/cita-notas.yaml || echo "FLUJO FALLO" >> resultado.txt
-            echo "fin" >> resultado.txt
-            ls -l
+          script: bash ci/cita/prueba.sh
+
+      - name: Anotar que dejo el emulador
+        if: always()
+        run: |
+          echo "tras el emulador: $(ls evidencia 2>/dev/null | tr '\n' ' ')" >> evidencia/registro.txt
+          ls -la evidencia >> evidencia/registro.txt 2>&1
 
       - name: Dejar la evidencia en una rama
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
           rm -rf "$RUNNER_TEMP/rama" && mkdir -p "$RUNNER_TEMP/rama"
-          cp -r evidencia/* "$RUNNER_TEMP/rama/" 2>/dev/null || true
+          cp -r evidencia/. "$RUNNER_TEMP/rama/" 2>/dev/null || true
           cd "$RUNNER_TEMP/rama"
-          ls -l
+          { echo "== lo que hay en la evidencia =="; ls -la; } > 00-contenido.txt 2>&1 || true
           git init -q -b cita-evidencia
           git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
-          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Evidencia de la cita" || echo "nada nuevo"
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" cita-evidencia
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Evidencia de la cita" || echo "nada nuevo que guardar"
+          if git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" cita-evidencia; then
+            echo "Evidencia guardada en la rama cita-evidencia"
+          else
+            echo "No se pudo guardar la evidencia en la rama" >&2
+            exit 1
+          fi
