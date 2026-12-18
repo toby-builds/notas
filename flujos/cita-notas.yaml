@@ -1,6 +1,6 @@
-# La cita, en el emulador de verdad: nota nueva, cita, Enter, tocar debajo y
-# escribir. Si el toque se traga o el Enter se queda dentro, la ultima
-# comprobacion falla y se ve en las capturas.
+# La cita, en el emulador de verdad. Lo mas corto posible:
+# abrir, nota nueva, una linea, poner cita, tocar debajo, otra linea, comprobar.
+# Lo unico que no se puede quitar es la contrasena de la app: la pide al abrir.
 appId: com.toby.notas.prueba
 ---
 - launchApp:
@@ -11,32 +11,29 @@ appId: com.toby.notas.prueba
 - tapOn: "Contraseña"
 - inputText: "ClavePrueba2026"
 - tapOn: "Desbloquear"
-- tapOn:
-    text: "Contraseña"
-    index: 1
-    optional: true
+- extendedWaitUntil:
+    visible: "Repite la contraseña"
+    timeout: 30000
+- tapOn: "Repite la contraseña"
 - inputText: "ClavePrueba2026"
 - tapOn: "Desbloquear"
 - extendedWaitUntil:
-    visible: "Carpetas|Notas|Buscar en todas las notas"
+    visible: "Carpetas"
     timeout: 60000
-- takeScreenshot: 01-lista
-- tapOn:
-    text: "Nueva nota"
-    optional: true
-- takeScreenshot: 02-nota-nueva
+- takeScreenshot: 01-carpetas
+- tapOn: "Nueva nota"
 - inputText: "Cita de prueba"
 - pressKey: Enter
 - inputText: "Donde estas"
-- takeScreenshot: 03-texto
-- tapOn: "Aa"
-- takeScreenshot: 04-panel
+- takeScreenshot: 02-texto
+- tapOn: "Formato"
+- takeScreenshot: 03-panel
 - tapOn: "Cita"
-- takeScreenshot: 05-cita-creada
+- takeScreenshot: 04-cita-creada
 - pressKey: Enter
-- takeScreenshot: 06-tras-enter
+- takeScreenshot: 05-tras-enter
 - tapOn:
-    point: "50%,60%"
+    point: "50%,40%"
 - inputText: "Debajo de la cita"
-- takeScreenshot: 07-escrito-debajo
+- takeScreenshot: 06-escrito-debajo
 - assertVisible: "Debajo de la cita"

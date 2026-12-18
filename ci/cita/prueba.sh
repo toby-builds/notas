@@ -49,6 +49,8 @@ else
 fi
 anota "--- ultimas lineas de maestro ---"
 tail -c 20000 "$EV/maestro.log" >> "$EV/registro.txt" 2>/dev/null || true
+# Las capturas que saca el propio flujo viven en la carpeta de pruebas de maestro.
+find "$HOME/.maestro/tests" -name '*.png' -newermt '-40 minutes' -exec cp {} "$EV"/ \; 2>/dev/null || true
 cap 99-final
 anota "contenido de la evidencia: $(ls "$EV" | tr '\n' ' ')"
 anota "fin"
