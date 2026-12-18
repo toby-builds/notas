@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         // Variante de prueba: se instala al lado de la app de Toby sin pisarla.
-        applicationId = "app.avisos.notas.prueba"
+        applicationId = "com.toby.notas.prueba"
         minSdk = 24
         targetSdk = 34
         versionCode = 66

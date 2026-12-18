@@ -14,11 +14,11 @@
         android:required="false"/>
     <application
         android:theme="@style/AppTheme"
-        android:label="Notas"
-        android:icon="@mipmap/ic_launcher"
+        android:label="Notas prueba"
+        android:icon="@mipmap/ic_launcher_prueba"
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
-        android:roundIcon="@mipmap/ic_launcher_round">
+        android:roundIcon="@mipmap/ic_launcher_prueba_round">
         <activity
             android:name="app.avisos.notas.MainActivity"
             android:exported="true"
@@ -31,7 +31,7 @@
         </activity>
         <activity
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
-            android:label="Notas"
+            android:label="Notas prueba"
             android:name="app.avisos.notas.ShareActivity"
             android:exported="true"
             android:taskAffinity=""
@@ -56,7 +56,7 @@
         <provider
             android:name="app.avisos.notas.PhotoProvider"
             android:exported="false"
-            android:authorities="app.avisos.notas.prueba.photos"
+            android:authorities="com.toby.notas.prueba.photos"
             android:grantUriPermissions="true"/>
     </application>
 </manifest>

@@ -1,6 +1,6 @@
 name: Compilar Notas
 
-# Compila la copia de prueba (paquete app.avisos.notas.prueba, que se instala al
+# Compila la copia de prueba (paquete com.toby.notas.prueba, que se instala al
 # lado de la app de Toby sin pisarla) y deja el APK como artefacto y en la rama
 # apk-prueba.
 
@@ -62,7 +62,7 @@ jobs:
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           rm -rf "$RUNNER_TEMP/apkrama" && mkdir -p "$RUNNER_TEMP/apkrama"
           cp "$APK" "$RUNNER_TEMP/apkrama/notas-prueba.apk"
-          printf 'Copia de prueba de Notas. Paquete app.avisos.notas.prueba.\nCompilada por GitHub Actions, corrida %s.\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/apkrama/LEEME.txt"
+          printf 'Copia de prueba de Notas. Paquete com.toby.notas.prueba, nombre "Notas prueba".\nCompilada por GitHub Actions, corrida %s.\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/apkrama/LEEME.txt"
           cd "$RUNNER_TEMP/apkrama"
           git init -q -b apk-prueba
           git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
