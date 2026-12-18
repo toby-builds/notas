@@ -1,46 +1,32 @@
 package app.avisos.notas;
 
-import android.app.Activity;
-import android.content.Intent;
-import android.database.Cursor;
-import android.net.Uri;
-import android.os.Bundle;
-import android.widget.Toast;
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.util.ArrayList;
-import org.json.JSONArray;
-import org.json.JSONObject;
-
 /* JADX INFO: loaded from: classes.dex */
-public class ShareActivity extends Activity {
+public class ShareActivity extends android.app.Activity {
     static final long MAX = 20971520;
 
     @Override // android.app.Activity
-    protected void onCreate(Bundle bundle) {
-        String strSave;
+    protected void onCreate(android.os.Bundle bundle) {
+        java.lang.String strSave;
         super.onCreate(bundle);
-        final Intent intent = getIntent();
-        final ArrayList arrayList = new ArrayList();
+        final android.content.Intent intent = getIntent();
+        final java.util.ArrayList arrayList = new java.util.ArrayList();
         try {
             if ("android.intent.action.SEND_MULTIPLE".equals(intent.getAction())) {
-                ArrayList parcelableArrayListExtra = intent.getParcelableArrayListExtra("android.intent.extra.STREAM");
+                java.util.ArrayList parcelableArrayListExtra = intent.getParcelableArrayListExtra("android.intent.extra.STREAM");
                 if (parcelableArrayListExtra != null) {
                     arrayList.addAll(parcelableArrayListExtra);
                 }
             } else {
-                Uri uri = (Uri) intent.getParcelableExtra("android.intent.extra.STREAM");
+                android.net.Uri uri = (android.net.Uri) intent.getParcelableExtra("android.intent.extra.STREAM");
                 if (uri != null) {
                     arrayList.add(uri);
                 }
             }
-        } catch (Throwable th) {
+        } catch (java.lang.Throwable th) {
         }
         if (!arrayList.isEmpty()) {
-            Toast.makeText(this, "Guardando en Notas...", 0).show();
-            new Thread(new Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda1
+            android.widget.Toast.makeText(this, "Guardando en Notas...", 0).show();
+            new java.lang.Thread(new java.lang.Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda1
                 @Override // java.lang.Runnable
                 public final void run() {
                     this.f$0.m9lambda$onCreate$1$appavisosnotasShareActivity(intent, arrayList);
@@ -49,25 +35,30 @@ public class ShareActivity extends Activity {
         } else {
             try {
                 strSave = save(intent, null);
-            } catch (Throwable th2) {
+            } catch (java.lang.Throwable th2) {
                 strSave = "No se pudo guardar";
             }
-            m8lambda$onCreate$0$appavisosnotasShareActivity(strSave, false);
+            done(strSave, false);
         }
     }
 
+    /* JADX INFO: renamed from: lambda$onCreate$0$app-avisos-notas-ShareActivity, reason: not valid java name */
+    /* synthetic */ void m8lambda$onCreate$0$appavisosnotasShareActivity(java.lang.String str, boolean z) {
+        done(str, z);
+    }
+
     /* JADX INFO: renamed from: lambda$onCreate$1$app-avisos-notas-ShareActivity, reason: not valid java name */
-    /* synthetic */ void m9lambda$onCreate$1$appavisosnotasShareActivity(Intent intent, ArrayList arrayList) {
-        final String strSave;
+    /* synthetic */ void m9lambda$onCreate$1$appavisosnotasShareActivity(android.content.Intent intent, java.util.ArrayList arrayList) {
+        final java.lang.String strSave;
         final boolean zStartsWith;
         try {
             strSave = save(intent, arrayList);
             zStartsWith = strSave.startsWith("Guardado");
-        } catch (Throwable th) {
+        } catch (java.lang.Throwable th) {
             strSave = "No se pudo guardar: " + th;
             zStartsWith = false;
         }
-        runOnUiThread(new Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda0
+        runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda0
             @Override // java.lang.Runnable
             public final void run() {
                 this.f$0.m8lambda$onCreate$0$appavisosnotasShareActivity(strSave, zStartsWith);
@@ -75,35 +66,33 @@ public class ShareActivity extends Activity {
         });
     }
 
-    /* JADX INFO: Access modifiers changed from: package-private */
-    /* JADX INFO: renamed from: done, reason: merged with bridge method [inline-methods] */
-    public void m8lambda$onCreate$0$appavisosnotasShareActivity(String str, boolean z) {
-        Toast.makeText(this, str, 1).show();
+    void done(java.lang.String str, boolean z) {
+        android.widget.Toast.makeText(this, str, 1).show();
         if (z) {
             try {
-                Intent intent = new Intent(this, (Class<?>) MainActivity.class);
+                android.content.Intent intent = new android.content.Intent(this, (java.lang.Class<?>) app.avisos.notas.MainActivity.class);
                 intent.addFlags(805306368);
                 startActivity(intent);
-            } catch (Throwable th) {
+            } catch (java.lang.Throwable th) {
             }
         }
         finish();
     }
 
-    String nameOf(Uri uri, int i) {
-        String lastPathSegment = null;
+    java.lang.String nameOf(android.net.Uri uri, int i) {
+        java.lang.String lastPathSegment = null;
         try {
-            Cursor cursorQuery = getContentResolver().query(uri, new String[]{"_display_name"}, null, null, null);
+            android.database.Cursor cursorQuery = getContentResolver().query(uri, new java.lang.String[]{"_display_name"}, null, null, null);
             if (cursorQuery != null) {
                 try {
                     if (cursorQuery.moveToFirst()) {
                         lastPathSegment = cursorQuery.getString(0);
                     }
-                } catch (Throwable th) {
+                } catch (java.lang.Throwable th) {
                     if (cursorQuery != null) {
                         try {
                             cursorQuery.close();
-                        } catch (Throwable th2) {
+                        } catch (java.lang.Throwable th2) {
                             th.addSuppressed(th2);
                         }
                     }
@@ -113,7 +102,7 @@ public class ShareActivity extends Activity {
             if (cursorQuery != null) {
                 cursorQuery.close();
             }
-        } catch (Throwable th3) {
+        } catch (java.lang.Throwable th3) {
         }
         if ((lastPathSegment == null || lastPathSegment.isEmpty()) && ((lastPathSegment = uri.getLastPathSegment()) == null || lastPathSegment.isEmpty())) {
             lastPathSegment = "archivo-" + (i + 1);
@@ -121,15 +110,15 @@ public class ShareActivity extends Activity {
         return lastPathSegment.replaceAll("[\\\\/:*?\"<>|]", "_");
     }
 
-    String save(Intent intent, ArrayList<Uri> arrayList) throws Exception {
+    java.lang.String save(android.content.Intent intent, java.util.ArrayList<android.net.Uri> arrayList) throws java.lang.Exception {
         int i;
-        ArrayList<Uri> arrayList2 = arrayList;
-        String stringExtra = intent.getStringExtra("android.intent.extra.TEXT");
-        String stringExtra2 = intent.getStringExtra("android.intent.extra.SUBJECT");
+        java.util.ArrayList<android.net.Uri> arrayList2 = arrayList;
+        java.lang.String stringExtra = intent.getStringExtra("android.intent.extra.TEXT");
+        java.lang.String stringExtra2 = intent.getStringExtra("android.intent.extra.SUBJECT");
         if (stringExtra2 == null) {
             stringExtra2 = intent.getStringExtra("android.intent.extra.TITLE");
         }
-        String string = getSharedPreferences("share", 0).getString("pub", "");
+        java.lang.String string = getSharedPreferences("share", 0).getString("pub", "");
         int i2 = 1;
         boolean z = (arrayList2 == null || arrayList.isEmpty()) ? false : true;
         if (!z && (stringExtra == null || stringExtra.trim().isEmpty())) {
@@ -141,7 +130,7 @@ public class ShareActivity extends Activity {
         if (string.isEmpty()) {
             return "Abre Notas una vez para activar Compartir";
         }
-        JSONObject jSONObject = new JSONObject();
+        org.json.JSONObject jSONObject = new org.json.JSONObject();
         if (stringExtra2 == null) {
             stringExtra2 = "";
         }
@@ -150,22 +139,22 @@ public class ShareActivity extends Activity {
             stringExtra = "";
         }
         jSONObject.put("x", stringExtra);
-        jSONObject.put("ts", System.currentTimeMillis());
+        jSONObject.put("ts", java.lang.System.currentTimeMillis());
         if (!z) {
             i = 0;
         } else {
-            JSONArray jSONArray = new JSONArray();
+            org.json.JSONArray jSONArray = new org.json.JSONArray();
             long j = 0;
             int i3 = 0;
             int i4 = 0;
             while (i3 < arrayList.size()) {
-                Uri uri = arrayList2.get(i3);
-                String type = getContentResolver().getType(uri);
+                android.net.Uri uri = arrayList2.get(i3);
+                java.lang.String type = getContentResolver().getType(uri);
                 if (type == null) {
                     type = "application/octet-stream";
                 }
-                ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
-                InputStream inputStreamOpenInputStream = getContentResolver().openInputStream(uri);
+                java.io.ByteArrayOutputStream byteArrayOutputStream = new java.io.ByteArrayOutputStream();
+                java.io.InputStream inputStreamOpenInputStream = getContentResolver().openInputStream(uri);
                 if (inputStreamOpenInputStream == null) {
                     return "No pude leer el archivo " + (i3 + i2);
                 }
@@ -174,7 +163,7 @@ public class ShareActivity extends Activity {
                     int i5 = inputStreamOpenInputStream.read(bArr);
                     if (i5 > 0) {
                         byteArrayOutputStream.write(bArr, 0, i5);
-                        JSONArray jSONArray2 = jSONArray;
+                        org.json.JSONArray jSONArray2 = jSONArray;
                         j += (long) i5;
                         if (j > MAX) {
                             inputStreamOpenInputStream.close();
@@ -184,10 +173,10 @@ public class ShareActivity extends Activity {
                     }
                 }
                 inputStreamOpenInputStream.close();
-                JSONObject jSONObject2 = new JSONObject();
+                org.json.JSONObject jSONObject2 = new org.json.JSONObject();
                 jSONObject2.put("n", nameOf(uri, i3));
                 jSONObject2.put("m", type);
-                jSONObject2.put("d", ShareCrypto.b64(byteArrayOutputStream.toByteArray()));
+                jSONObject2.put("d", app.avisos.notas.ShareCrypto.b64(byteArrayOutputStream.toByteArray()));
                 jSONArray = jSONArray;
                 jSONArray.put(jSONObject2);
                 i4++;
@@ -198,10 +187,10 @@ public class ShareActivity extends Activity {
             jSONObject.put("f", jSONArray);
             i = i4;
         }
-        String strSeal = ShareCrypto.seal(string, jSONObject.toString().getBytes("UTF-8"));
-        File file = new File(getFilesDir(), "inbox");
+        java.lang.String strSeal = app.avisos.notas.ShareCrypto.seal(string, jSONObject.toString().getBytes("UTF-8"));
+        java.io.File file = new java.io.File(getFilesDir(), "inbox");
         file.mkdirs();
-        FileOutputStream fileOutputStream = new FileOutputStream(new File(file, System.currentTimeMillis() + "-" + ((int) (Math.random() * 100000.0d)) + ".json"));
+        java.io.FileOutputStream fileOutputStream = new java.io.FileOutputStream(new java.io.File(file, java.lang.System.currentTimeMillis() + "-" + ((int) (java.lang.Math.random() * 100000.0d)) + ".json"));
         fileOutputStream.write(strSeal.getBytes("UTF-8"));
         fileOutputStream.close();
         if (z) {
