@@ -14,8 +14,10 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const DB = (() => {
   let db;
   const open = () => new Promise((res, rej) => {
-    const r = indexedDB.open('notas', 1);
-    r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('meta', {keyPath: 'k'}); d.createObjectStore('docs', {keyPath: 'id'}); d.createObjectStore('blobs', {keyPath: 'id'}); d.createObjectStore('queue', {keyPath: 'seq', autoIncrement: true}); };
+    const r = indexedDB.open('notas', 2);
+    /* v2: 'vers' guarda las copias anteriores de cada nota. Va aparte a proposito:
+       no entra en lo que se sube al servidor, asi que el historial no gasta datos. */
+    r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', {keyPath: 'k'}); if (!d.objectStoreNames.contains('docs')) d.createObjectStore('docs', {keyPath: 'id'}); if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs', {keyPath: 'id'}); if (!d.objectStoreNames.contains('queue')) d.createObjectStore('queue', {keyPath: 'seq', autoIncrement: true}); if (!d.objectStoreNames.contains('vers')) d.createObjectStore('vers', {keyPath: 'id'}); };
     r.onsuccess = () => { db = r.result; res(); }; r.onerror = () => rej(r.error);
   });
   const run = (st, mode, fn) => new Promise((res, rej) => { const t = db.transaction(st, mode); const rq = fn(t.objectStore(st)); t.oncomplete = () => res(rq ? rq.result : undefined); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
@@ -56,7 +58,7 @@ const net = {
 const FK = new Map();
 async function encWith(key, u8) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, u8)); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return o; }
 async function decWith(key, o) { return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: o.slice(0, 12)}, key, o.slice(12))); }
-const stripRt = d => { const o = Object.assign({}, d); delete o._lk; delete o._dec; return o; };
+const stripRt = d => { const o = Object.assign({}, d); delete o._lk; delete o._dec; delete o.vers; return o; };
 const blobIdsOf = html => [...new Set([...(html || '').matchAll(/data-blob="([^"]+)"/g)].map(m => m[1]))];
 async function wrapBlob(id, key) { const r = await DB.get('blobs', id); if (!r || r.fk) return; const bytes = await decBytes(r.enc); r.enc = await encBytes(await encWith(key, bytes)); r.fk = 1; r.ts = Date.now(); await DB.put('blobs', r); await enqueue('blob', id); }
 async function unwrapBlob(id, key) { const r = await DB.get('blobs', id); if (!r || !r.fk) return; const inner = await decBytes(r.enc); r.enc = await encBytes(await decWith(key, inner)); delete r.fk; r.ts = Date.now(); await DB.put('blobs', r); await enqueue('blob', id); }
@@ -80,6 +82,7 @@ async function toStore(d, plain) {
 /* ---------- Almacen ---------- */
 async function saveDoc(d, opts = {}) {
   if (d.deleted) { if (!d.delAt) d.delAt = Date.now(); } else if (d.delAt) delete d.delAt;
+  guardarVersion(d);
   d.updated = d._lk ? d.updated : Date.now();
   const st = await toStore(d, opts.plain);
   const enc = await encJSON(st);
@@ -198,9 +201,54 @@ async function instUndo(n) {
   n.seen = true; n.log = (n.log || []).concat([{t: Date.now(), op: 'undo', by: 'toby'}]).slice(-30);
   await saveDoc(n); if (n.deleted) { S.cur = null; show('list'); refreshLists(); toast('Nota enviada a Eliminadas'); } else { openNote(n.id); toast('Cambio deshecho'); }
 }
+/* Cada guardado deja una copia de como estaba la nota, para poder volver atras.
+   Dos cambios seguidos dentro de dos minutos son el mismo tramo: no hacen una
+   version nueva. Se guardan las 20 ultimas. */
+function guardarVersion(d) {
+  try {
+    if (!d || d.type !== 'note' || d._lk) return;
+    const v = d.vers || (d.vers = []);
+    const last = v[v.length - 1];
+    if (last && last.html === d.html && last.title === d.title) return;
+    const ahora = Date.now();
+    if (last && ahora - last.t < 120000) return;
+    v.push({t: ahora, title: d.title || '', html: d.html || ''});
+    while (v.length > 20) v.shift();
+    DB.put('vers', {id: d.id, list: v}).catch(() => {});
+  } catch (e) {}
+}
+function fechaCorta(t) { return new Date(t).toLocaleString('es', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); }
+/* Vuelve la nota a como estaba en esa copia. Lo que hay ahora ya esta en la
+   lista como otra version, asi que no se pierde. */
+async function restaurarVersion(n, v) {
+  if (!confirm('¿Volver a la versión del ' + fechaCorta(v.t) + '? Lo que hay ahora se queda en la lista.')) return;
+  n.title = v.title || ''; n.html = v.html || '';
+  await saveDoc(n);
+  openNote(n.id); refreshLists(); toast('Versión restaurada');
+}
+async function restaurarSheet(n) {
+  if (!(n.vers || []).length) { try { const r = await DB.get('vers', n.id); n.vers = (r && r.list) || []; } catch (e) { n.vers = n.vers || []; } }
+  const vers = (n.vers || []).slice().reverse();
+  const items = vers.map(v => ({t: v.t, label: fechaCorta(v.t), run: () => restaurarVersion(n, v)}));
+  if (n.prev && n.prev.html !== undefined) items.push({t: Date.now(), label: 'Antes del último cambio de Instinct', run: () => restaurarVersion(n, {t: Date.now(), title: n.prev.title, html: n.prev.html})});
+  if (!items.length) { toast('Todavía no hay versiones guardadas'); return; }
+  const w = sheet('Volver a una versión', [], [['Cancelar']]);
+  const bx = w.querySelector('.box2');
+  const ul = document.createElement('div'); ul.className = 'pickl';
+  items.forEach(it => {
+    const b = document.createElement('button'); b.className = 'pickb';
+    b.textContent = it.label;
+    b.onclick = () => { w.remove(); it.run(); };
+    ul.appendChild(b);
+  });
+  bx.insertBefore(ul, bx.querySelector('.row2b'));
+}
 function instHistory(n) {
   const nm = {add: 'agregó', edit: 'editó', move: 'movió', delete: 'eliminó', restore: 'restauró', undo: 'deshizo'};
-  sheet('Historial de cambios', (n.log || []).slice().reverse().map(l => new Date(l.t).toLocaleString('es', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}) + ' · ' + (l.by === 'instinct' ? 'Instinct' : 'Tú') + ' ' + (nm[l.op] || l.op) + (l.que ? ' (' + l.que + ')' : '')), [['Cerrar']]);
+  const lineas = (n.log || []).slice().reverse().map(l => fechaCorta(l.t) + ' · ' + (l.by === 'instinct' ? 'Instinct' : 'Tú') + ' ' + (nm[l.op] || l.op) + (l.que ? ' (' + l.que + ')' : ''));
+  const botones = [['Cerrar']];
+  if ((n.vers || []).length || n.prev) botones.push(['Volver a una versión anterior', () => restaurarSheet(n)]);
+  sheet('Historial de cambios', lineas.length ? lineas : ['Todavía no hay cambios guardados'], botones);
 }
 async function enqueue(kind, id) {
   const q = await DB.all('queue');
@@ -408,6 +456,33 @@ async function unlock(pwo) {
   finally { btn.disabled = false; btn.textContent = 'Desbloquear'; }
 }
 
+/* ---------- Exportar todas las notas en un solo archivo ---------- */
+/* Un .md con todas las notas: titulo, carpeta y fecha, y el texto de cada una.
+   Las carpetas con clave propia no entran: sin su clave no se pueden leer. */
+function markdownDeTodo() {
+  const nombres = new Map();
+  [...S.docs.values()].filter(d => d.type === 'folder').forEach(f => nombres.set(f.id, f.name || 'Carpeta'));
+  const notas = [...S.docs.values()]
+    .filter(d => d.type === 'note' && !d.deleted && !d._lk)
+    .sort((a, b) => String(nombres.get(a.folder) || 'zz').localeCompare(String(nombres.get(b.folder) || 'zz')) || (b.updated - a.updated));
+  const out = ['# Notas', '', 'Exportado el ' + new Date().toLocaleString('es') + ' · ' + notas.length + (notas.length === 1 ? ' nota' : ' notas')];
+  for (const n of notas) {
+    out.push('', '---', '', '## ' + (n.title || 'Sin título'), '', '*' + (nombres.get(n.folder) || 'Sin carpeta') + ' · ' + fechaCorta(n.updated || n.created || Date.now()) + '*');
+    const t = noteBodyText(n);
+    if (t) out.push('', t);
+  }
+  return out.join('\n') + '\n';
+}
+function exportarTodas() {
+  const notas = [...S.docs.values()].filter(d => d.type === 'note' && !d.deleted && !d._lk);
+  if (!notas.length) { toast('No hay notas que exportar'); return; }
+  const nombre = 'notas-' + new Date().toISOString().slice(0, 10) + '.md';
+  let ok = false;
+  try {
+    if (window.AndroidBridge && AndroidBridge.saveFile) ok = AndroidBridge.saveFile(nombre, 'text/markdown', b64(te.encode(markdownDeTodo())));
+  } catch (e) { ok = false; }
+  toast(ok ? 'Guardado en Descargas: ' + nombre : 'No se pudo guardar el archivo');
+}
 /* ---------- Compartir desde Notas hacia otras apps ---------- */
 function noteBodyText(n) {
   const body = new DOMParser().parseFromString('<body>' + (n.html || '') + '</body>', 'text/html').body;
@@ -806,7 +881,9 @@ function fillCard(el) {
     if (el.dataset.got === '1') return false;
     const u = el.dataset.url; if (!u) return false;
     if (!(window.AndroidBridge && AndroidBridge.linkMeta)) return false;
-    if (!isOnline()) return false;
+    /* Sin la comprobacion de red del navegador: la hace el lado nativo, que ya
+       tiene sus tiempos de espera. El WebView a veces dice que no hay red con
+       datos y dejaba la tarjeta sin titulo. */
     let j = {}; try { j = JSON.parse(AndroidBridge.linkMeta(u) || '{}'); } catch (e) { return false; }
     const b = el.querySelector('.tx b');
     const nom = (el.dataset.name || '').trim();
@@ -814,6 +891,12 @@ function fillCard(el) {
     let algo = false;
     if (j && j.title && String(j.title).trim() && generico) {
       el.dataset.name = unesc(String(j.title).trim()).slice(0, 120);
+      if (b) b.textContent = el.dataset.name;
+      algo = true;
+    }
+    /* Si la pagina no declara titulo, el nombre del sitio sirve mejor que el dominio. */
+    if (!algo && j && j.site && String(j.site).trim() && generico) {
+      el.dataset.name = unesc(String(j.site).trim()).slice(0, 120);
       if (b) b.textContent = el.dataset.name;
       algo = true;
     }
@@ -1089,6 +1172,7 @@ $('#setbtn').onclick = e => {
   items.push(['Tema: ' + {auto: 'automático (como el teléfono)', light: 'claro', dark: 'oscuro'}[S.theme], () => $('#themebtn').click()]);
   items.push(['Cambiar contraseña (pide la llave)', () => $('#pwbtn').click()]);
   if (CFG.server) items.push(['Llave de recuperación', () => createRecovery()]);
+  items.push(['Exportar todas las notas', exportarTodas]);
   items.push(['Personalizar barra de formato', tbEdit]);
   items.push(['Instinct: ' + ({on: 'con acceso', off: 'sin acceso / reconectar'}[localStorage.getItem('notas.inst')] || 'dar acceso'), instMenu]);
   items.push(['Último punto rojo (internet)', () => sheet('Último punto rojo', [localStorage.getItem('redWhy') || 'Aún no hubo punto rojo'], [['Cerrar']])]);
@@ -1878,7 +1962,7 @@ $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preven
 doc().addEventListener('paste', e => {
   const t = (e.clipboardData.getData('text/plain') || '').trim();
   e.preventDefault();
-  if (/^https?:\/\/\S+$/i.test(t)) { const d = document.createElement('div'); d.innerHTML = cardHtml(t, ''); insertBlock(d.firstChild); }
+  if (/^https?:\/\/\S+$/i.test(t)) { const d = document.createElement('div'); d.innerHTML = cardHtml(t, ''); const card = insertBlock(d.firstChild); if (card) fillCard(card); }
   else document.execCommand('insertText', false, t);
   onEdit();
 });
