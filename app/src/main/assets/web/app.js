@@ -2316,7 +2316,16 @@ async function runTool(k) {
   else if (k === 'check') { doc().focus(); const an = getSelection().anchorNode; const was = an && (an.nodeType === 1 ? an : an.parentElement).closest('ul.chk'); document.execCommand('insertUnorderedList'); if (!was) { const an2 = getSelection().anchorNode; const ul = an2 && (an2.nodeType === 1 ? an2 : an2.parentElement).closest('ul'); if (ul) ul.className = 'chk'; } onEdit(); }
   else if (k === 'bullet') { doc().focus(); const an = getSelection().anchorNode; const ul = an && (an.nodeType === 1 ? an : an.parentElement).closest('ul.chk'); if (ul) { ul.classList.remove('chk'); onEdit(); } else exec('insertUnorderedList'); }
   else if (k === 'num') exec('insertOrderedList');
-  else if (k === 'quote') { doc().focus(); const an = getSelection().anchorNode; const q = an && (an.nodeType === 1 ? an : an.parentElement).closest('blockquote'); exec('formatBlock', q ? 'P' : 'BLOCKQUOTE'); parrafoDespuesDeTodo(); }
+  else if (k === 'quote') {
+    /* La cita nueva es un parrafo normal con la raya al lado: nada de bloque
+       propio, asi el toque y el Enter se comportan como en cualquier linea. */
+    doc().focus();
+    const an = getSelection().anchorNode;
+    const el = an && (an.nodeType === 1 ? an : an.parentElement);
+    const q = el && el.closest('p.q');
+    if (q) q.classList.remove('q'); else citaPoner();
+    onEdit(); markActive();
+  }
   else if (k === 'link') { const sel = getSelection(); const saved = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null; const u = await dialog('Dirección del enlace', 'https://'); if (u && /^https?:\/\//i.test(u)) { doc().focus(); if (saved) { sel.removeAllRanges(); sel.addRange(saved); } if (sel.isCollapsed) { const d = document.createElement('div'); d.innerHTML = cardHtml(u, ''); insertBlock(d.firstChild); } else { document.execCommand('createLink', false, u); onEdit(); } } }
   else if (k === 'scan') { if (window.scanOpen) scanOpen(); } else if (k === 'cam') $('#filecam').click(); else if (k === 'img') photoSheet(); else if (k === 'clip') $('#fileany').click();
   else if (k === 'hr') exec('insertHorizontalRule');
@@ -2610,6 +2619,26 @@ function ponCursor(nodo, alFinal) {
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
   try { doc().focus({preventScroll: true}); } catch (e) { doc().focus(); }
 }
+/* La cita: un parrafo con clase, sin envoltorio ni trato especial. */
+function citaPoner() {
+  const s = getSelection(); if (!s.rangeCount) return;
+  const an = s.anchorNode; const el = an && (an.nodeType === 1 ? an : an.parentElement);
+  let p = el && el.closest('p');
+  if (!p || p.parentElement !== doc()) { document.execCommand('formatBlock', false, 'P'); const a2 = getSelection().anchorNode; const e2 = a2 && (a2.nodeType === 1 ? a2 : a2.parentElement); p = e2 && e2.closest('p'); }
+  if (p && p.parentElement === doc()) p.classList.add('q');
+}
+/* Enter al final de una cita: sale a un parrafo normal debajo, como en Apple. */
+function salirDeCitaSiToca() {
+  const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return false;
+  const r = s.getRangeAt(0); const n = r.startContainer;
+  const el = n.nodeType === 1 ? n : n.parentElement;
+  const p = el && el.closest('p.q'); if (!p) return false;
+  const resto = document.createRange(); resto.selectNodeContents(p);
+  try { resto.setStart(r.endContainer, r.endOffset); } catch (_) { return false; }
+  if (resto.toString().replace(/\u200b/g, '').trim()) return false;
+  const np = document.createElement('p'); np.innerHTML = '<br>'; p.after(np);
+  ponCursor(np, false); onEdit(); return true;
+}
 /* Si la nota termina en un bloque, se le deja un parrafo detras: asi siempre
    hay donde tocar y donde escribir debajo, sin depender del navegador. */
 function parrafoDespuesDeTodo() {
@@ -2659,6 +2688,7 @@ $('#edscroll').addEventListener('pointerdown', e => {
 }, {passive: true, capture: true});
 doc().addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  if (salirDeCitaSiToca()) { e.preventDefault(); return; }
   const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return;
   const r = s.getRangeAt(0);
   const b = wrapDe(r.startContainer); if (!b) return;
@@ -2671,6 +2701,7 @@ doc().addEventListener('keydown', e => {
 });
 /* Salir del bloque con el atras del telefono. */
 function salirDelBloque() {
+  if (salirDeCitaSiToca()) return true;
   const s = getSelection(); if (!s || !s.rangeCount) return false;
   const b = wrapDe(s.getRangeAt(0).startContainer); if (!b) return false;
   const p = parrafoDespuesDe(b);
