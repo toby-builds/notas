@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no,interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<title>Notas</title><style>html,body{background:#f2f2f7}@media(prefers-color-scheme:dark){html,body{background:#000}}</style>
+<link rel="stylesheet" href="app.css">
+</head><body>
+<div id="app">
+ <section id="lock" class="screen">
+  <div class="dots"></div>
+  <div class="lockwrap">
+   <div class="ring"><svg width="46" height="52" viewBox="0 0 46 52"><rect x="4" y="20" width="38" height="28" rx="8" fill="var(--a)"/><path d="M12 22v-6a11 11 0 0 1 22 0v6" fill="none" stroke="var(--a)" stroke-width="5"/><circle cx="23" cy="34" r="4" fill="var(--bg)"/></svg></div>
+   <h1>Notas</h1>
+   <p id="lockmsg" class="sub">Usa tu contraseña de siempre. Es una sola y con ella abres tus notas en cualquier teléfono.</p>
+   <input id="pw" type="password" autocomplete="off" autocapitalize="off" data-lpignore="true" data-form-type="other" name="n1" placeholder="Contraseña" enterkeyhint="go">
+   <input id="pw2" type="password" autocomplete="off" autocapitalize="off" data-lpignore="true" data-form-type="other" name="n2" placeholder="Repite la contraseña" class="hidden">
+   <button id="unlock" class="primary">Desbloquear</button>
+   <p id="lockerr" class="err"></p>
+   <button id="forgot" class="link small">¿Olvidaste la contraseña?</button>
+   <p class="mono">AES-256-GCM · la clave no sale del teléfono</p>
+  </div>
+ </section>
+ <section id="folders" class="screen hidden">
+  <header class="top"><button id="setbtn" class="link">Ajustes</button><span class="chip" data-chip role="img"></span><div class="hidden"><button id="themebtn"></button><button id="pwbtn"></button><button id="biobtn"></button></div></header>
+  <h1 class="big">Carpetas</h1>
+  <div class="search"><input id="gsearch" placeholder="Buscar en todas las notas"></div>
+  <div id="gresults" class="group hidden"></div>
+  <h3 class="cap">EN NOTAS</h3>
+  <div id="folderlist" class="group"></div><div id="trashwrap"><div class="hdiv"></div><div id="trashrow" class="group"></div></div>
+    <footer class='bottom'><button id='newfolder' class='link bbar'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 7.6A2.6 2.6 0 0 1 5.6 5h3.7l2 2.6h6.1A2.6 2.6 0 0 1 20 10.2v6.2A2.6 2.6 0 0 1 17.4 19H5.6A2.6 2.6 0 0 1 3 16.4z'/><path d='M11.5 10.9v5.2M8.9 13.5h5.2'/></svg><span>Nueva carpeta</span></button><button id='newsubf' class='link bbar'><svg viewBox='0 0 24 24' aria-hidden='true'><path d='M3 7.6A2.6 2.6 0 0 1 5.6 5h3.7l2 2.6h6.1A2.6 2.6 0 0 1 20 10.2v6.2A2.6 2.6 0 0 1 17.4 19H5.6A2.6 2.6 0 0 1 3 16.4z'/><path d='M7.4 12.3h5.1l1.6 1.9h2.4'/></svg><span>Subcarpeta</span></button><button id='lockbtn' class='link bbar'><svg viewBox='0 0 24 24' aria-hidden='true'><rect x='4.6' y='10.4' width='14.8' height='9.2' rx='2.6'/><path d='M8.4 10.4V7.9a3.6 3.6 0 0 1 7.2 0v2.5'/></svg><span>Bloquear</span></button></footer>
+ </section>
+ <section id="list" class="screen hidden">
+  <header class="top"><button id="backfolders" class="link">‹ Carpetas</button><span class="chip" data-chip></span><button id="sharefolder" class="link hbtn" aria-label="Compartir la carpeta" title="Compartir la carpeta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="M8.2 7.3L12 3.5l3.8 3.8"/><path d="M5.5 12.5v7A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5v-7"/></svg></button><button id="lsort" class="link hbtn" aria-label="Ordenar las notas" title="Ordenar"><span class="slbl">Fecha</span></button><button id="lsearchbtn" class="link hbtn" aria-label="Buscar" title="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></button></header>
+  <h1 class="big" id="listtitle">Notas</h1>
+  <div id="lsearchwrap" class="hidden"><input id="lsearch" placeholder="Buscar"><button id="lsearchx" class="link" aria-label="Cerrar la busqueda">✕</button></div>
+  <div id="sublist" class="group hidden"></div>
+  <div id="notelist" class="group"></div>
+  <footer class="bottom"><span id="count" class="cnt"></span><button id="emptytrash" class="link hidden">Vaciar</button><button id="newsub" class="link hidden">+ Subcarpeta</button><button id="newnote" class="icon" aria-label="Nueva nota"><svg width="26" height="26" viewBox="0 0 26 26"><rect x="3" y="5" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M10 15l11-11" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg></button></footer>
+  <div id="selmode" class="hidden"><span class="cnt2" id="selcount"></span><button id="selmove" class="link b">Mover a carpeta</button><button id="selcancel" class="link">Cancelar</button></div>
+ </section>
+ <section id="editor" class="screen hidden">
+  <header class="top"><button id="backlist" class="link hbtn" aria-label="Volver a la carpeta"><span class="chev">‹</span><span id="edfolder">Notas</span></button><div class="date mono" id="eddate"></div><span class="chip" data-chip></span><button id="sharebtn" class="link hbtn" aria-label="Compartir nota" title="Compartir nota"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="M8.2 7.3L12 3.5l3.8 3.8"/><path d="M5.5 12.5v7A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5v-7"/></svg></button><button id="notemenu" class="link hbtn" aria-label="Opciones de la nota" title="Opciones">&#8943;</button><div class="hidden"><button id="sharenote"></button><button id="delnote"></button></div></header>
+  <div id="edscroll">
+   <div id="instbar" class="hidden"><span id="insttxt"></span><button id="instundo" class="link">Deshacer</button><button id="instok" class="link">Entendido</button></div>
+   <div class="trow"><button id="noteicon" aria-label="Emoji de la nota">＋</button><span id="titleph" class="hidden" aria-hidden="true"><svg viewBox="0 0 12 20" width="9" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="1.5" y="1.2" width="9" height="17.6" rx="2.3"/><path d="M4.7 16.4h2.6"/></svg></span><textarea id="title" rows="1" placeholder="Título" enterkeyhint="next" spellcheck="false"></textarea></div>
+   <div id="localrow" class="hidden"><span class="lr-ic"><svg viewBox="0 0 12 20" width="13" height="22" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"><rect x="1.5" y="1.2" width="9" height="17.6" rx="2.3"/><path d="M4.7 16.4h2.6"/></svg></span><span class="lr-tx"><b>Solo en este teléfono</b><span id="localsub">No se sube al servidor</span></span><button id="localsw" class="lsw" role="switch" aria-checked="false" aria-label="Solo en este teléfono"><i></i></button></div>
+   <div id="tagrow" class="hidden"></div>
+   <div id="doc" contenteditable="true" spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="sentences"></div>
+  </div>
+  <div id="panel" class="panel hidden"></div>
+  <div id="toolbar"><div id="tools"></div><div id="selbar" class="hidden"><button id="colorsel" aria-label="Color de letra" title="Color de letra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 16.5L12 4.5l5.5 12M8.4 12.5h7.2"/><rect x="5" y="19" width="14" height="2" rx="1" fill="currentColor" stroke="none"/></svg></button><button id="marksel" aria-label="Resaltador" title="Resaltador"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 4.5l5 5L11 18H6.2L6 13.2z"/><path d="M12.5 6.5l5 5"/><rect x="4" y="19.2" width="16" height="2" rx="1" fill="#ffd60a" stroke="none"/></svg></button><button id="sharesel" aria-label="Compartir selección" title="Compartir selección"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11"/><path d="M8.2 7.3L12 3.5l3.8 3.8"/><path d="M5.5 12.5v7A1.5 1.5 0 0 0 7 21h10a1.5 1.5 0 0 0 1.5-1.5v-7"/></svg></button><button id="delsel" aria-label="Borrar selección" title="Borrar selección"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16"/><path d="M9.5 6.5V4.2h5v2.3"/><path d="M6.8 6.5l1 13.3h8.4l1-13.3"/><path d="M10.4 10.2v6.2M13.6 10.2v6.2"/></svg></button></div><button id="tbeditbtn" class="tbe-lnk" aria-label="Editar">Editar</button><button id="tbmore" aria-label="Ocultar el teclado y la barra" title="Ocultar el teclado y la barra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button><button id="micbtn" aria-label="Grabar audio"><svg width="24" height="26" viewBox="0 0 24 26"><rect x="8" y="2" width="8" height="13" rx="4" fill="currentColor"/><path d="M4 12a8 8 0 0 0 16 0M12 20v4" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></button></div>
+  <div id="recsheet" class="sheet hidden"><div class="mono" id="rectitle"><i class="dot"></i> GRABANDO · CIFRADO LOCAL</div><canvas id="wave" width="440" height="80"></canvas><div class="mono big2" id="rectime">0:00</div><button id="recstop" aria-label="Parar"><i></i></button></div>
+ </section>
+ <div id="reckey" class="dlg hidden"><div class="box"><p><b>Tu llave de recuperación</b></p><p class="sub small">Guárdala ahora en Proton. Se muestra UNA sola vez. Sin ella no podrás cambiar ni recuperar tu contraseña.</p><p id="rkval" class="mono rk"></p><div class="row"><button id="rkcopy" class="link">Copiar</button><button id="rkfile" class="link">Guardar archivo</button></div><div class="row"><button id="rkok" class="link b">Ya la guardé</button></div></div></div>
+ <div id="menu" class="menu hidden"></div>
+ <div id="picker" class="dlg hidden"><div class="box pk"><p id="pktitle"></p><div id="pkgrid" class="pkg"></div><div class="row"><button id="pkdef" class="link">Icono por defecto</button><button id="pkcancel" class="link b">Cancelar</button></div></div></div>
+ <div id="dialog" class="dlg hidden"><div class="box"><p id="dlgtitle"></p><input id="dlginput" autocomplete="off" data-lpignore="true"><div class="row"><button id="dlgcancel" class="link">Cancelar</button><button id="dlgok" class="link b">Aceptar</button></div></div></div>
+ <input type="file" id="fileimg" accept="image/*" class="hidden"><input type="file" id="filecam" accept="image/*" capture="environment" class="hidden"><input type="file" id="filecover" accept="image/*" class="hidden">
+ <input type="file" id="fileany" class="hidden">
+ <input type="file" id="scancam" accept="image/*" capture="environment" class="hidden"><input type="file" id="scanimg" accept="image/*" class="hidden">
+ <div id="scan" class="hidden"><header><button id="sccancel" class="link">Cancelar</button><b id="sctitle">Escanear</b><span></span></header><div id="scstage"><canvas id="sccv"></canvas></div><div id="scmsg" class="mono"></div>
+  <div id="scmodes"><button data-m="doc" class="on">Documento</button><button data-m="color">Color</button><button data-m="gray">Gris</button><button data-m="orig">Original</button></div>
+  <div id="sccrop" class="scbar"><button id="scretake" class="link">Repetir foto</button><button id="scrotate" class="link">Girar</button><button id="scgo" class="pri">Escanear</button></div>
+  <div id="scres" class="scbar hidden"><button id="scback" class="link">Ajustar bordes</button><button id="scnext" class="link">Otra página</button><button id="scdone" class="pri">Listo</button></div></div>
+ <div id="toast" class="toast hidden"></div>
+</div>
+<script src="config.js"></script><script src="ocr.js"></script>
+<script src="app.js"></script><script src="scan.js"></script>
+</body></html>
