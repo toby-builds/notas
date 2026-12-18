@@ -37,3 +37,37 @@ appId: com.toby.notas.prueba
     text: "Listo|Guardar|‹ Carpetas"
     optional: true
 - takeScreenshot: 08-tras-guardar
+# El caso que se escapo: reabrir una nota ya guardada y comprobar que el
+# historial ofrece volver a una version anterior. Si el boton no sale, este
+# bloque deja el flujo en rojo, que es justo lo que hay que ver.
+- tapOn:
+    text: "Prueba de Notas"
+    optional: true
+- takeScreenshot: 09-nota-reabierta
+- inputText: " editada"
+- takeScreenshot: 10-editada
+- tapOn:
+    text: "Listo|Guardar"
+    optional: true
+- takeScreenshot: 11-guardada
+- tapOn:
+    text: "‹ Carpetas|Carpetas"
+    optional: true
+- takeScreenshot: 12-cerrada
+- tapOn:
+    text: "Prueba de Notas"
+    optional: true
+- takeScreenshot: 13-reabierta
+- tapOn:
+    id: "notemenu"
+    optional: true
+- takeScreenshot: 14-menu
+- tapOn:
+    text: "Historial de cambios"
+    optional: true
+- takeScreenshot: 15-historial
+- extendedWaitUntil:
+    visible:
+      text: ".*Volver a una versión anterior.*"
+    timeout: 20000
+- takeScreenshot: 16-boton-volver
