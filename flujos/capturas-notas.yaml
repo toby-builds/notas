@@ -2,7 +2,7 @@
 # un enlace pegado, dos ediciones, el historial con la opcion de volver a una
 # version anterior y Ajustes con la exportacion. Cada paso deja su captura; si un
 # toque no encuentra su elemento, el paso se salta y la captura queda igual.
-appId: app.avisos.notas.prueba
+appId: com.toby.notas.prueba
 ---
 - launchApp:
     clearState: true
