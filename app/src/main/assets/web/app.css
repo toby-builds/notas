@@ -463,3 +463,7 @@ body.tbedit #panel{display:none!important}
 .menu .mhead{padding:10px 6px 8px}
 .menu .msep{height:1px;padding:0;margin:4px 16px 6px;background:var(--line)}
 
+
+.nrow .hl,mark.hl{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
+:root[data-t=d] .ndots{color:#c7c7cc}
+:root[data-t=d] .fdots{color:#c7c7cc}

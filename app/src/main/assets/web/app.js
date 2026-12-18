@@ -1351,12 +1351,21 @@ function textoPlano(html) {
   const d = document.createElement('div'); d.innerHTML = t;
   return (d.textContent || '').replace(/\s+/g, ' ').trim();
 }
+let HLQ = '';
+function hlEsc(text, q) {
+  const t = String(text == null ? '' : text);
+  const e = esc(t);
+  const k = String(q || '').trim();
+  if (!k) return e;
+  const rx = new RegExp('(' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'gi');
+  return e.replace(rx, '<mark class="hl">$1</mark>');
+}
 function noteRowHtml(n) {
   if (n._lk) return `<div class="nrow" data-n="${n.id}"><button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${LSVG} Nota bloqueada</b><div class="nmeta">${fdate(n.updated)}</div></div></div>`;
   const blob = noteThumbBlob(n);
   const fol = noteFolderName(n);
   const snip = cutText(textoPlano(n.html), 44);
-  return `<div class="nrow" data-n="${n.id}"><button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${n.pinned ? PINSVG : ''}${n.icon ? esc(n.icon) + ' ' : ''}${esc(n.title || 'Sin título')}</b><div class="nmeta">${fdate(n.updated)}${snip ? '&nbsp;·&nbsp;' + esc(snip) : ''}</div><div class="nfold">${FOLD_SVG}${esc(fol || 'Notas')}${isLocalDoc(n) ? '<span class="nloc">' + PH_SVG + '</span>' : ''}</div></div>${blob ? `<div class="nthumb" data-blob="${blob}"></div>` : ''}</div>`;
+  return `<div class="nrow" data-n="${n.id}"><button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${n.pinned ? PINSVG : ''}${n.icon ? esc(n.icon) + ' ' : ''}${hlEsc(n.title || 'Sin título', HLQ)}</b><div class="nmeta">${fdate(n.updated)}${snip ? '&nbsp;·&nbsp;' + hlEsc(snip, HLQ) : ''}</div><div class="nfold">${FOLD_SVG}${esc(fol || 'Notas')}${isLocalDoc(n) ? '<span class="nloc">' + PH_SVG + '</span>' : ''}</div></div>${blob ? `<div class="nthumb" data-blob="${blob}"></div>` : ''}</div>`;
 }
 function noteRows(list) { return list.length ? list.map(noteRowHtml).join('') : '<div class="empty">Sin notas</div>'; }
 function gruposDeNotas(list) {
@@ -1489,7 +1498,7 @@ async function deleteCurrentNote() {
 }
 function renderList() {
   const f = S.folder, fd = S.docs.get(f); $('#listtitle').textContent = f === 'all' ? 'Todas las notas' : f === 'trash' ? 'Eliminadas' : (fd ? (fic(fd.icon) ? fic(fd.icon) + ' ' : '') + fd.name : 'Notas');
-  const q = $('#lsearch').value.trim().toLowerCase();
+  const q = $('#lsearch').value.trim().toLowerCase(); HLQ = q;
   const ncmp = NORDER === 'nombre' ? (a, b) => fold(a.title || '').localeCompare(fold(b.title || ''), 'es') : (a, b) => (b.updated || 0) - (a.updated || 0);
   let list = notesIn(f).sort((a, b) => (b.pinned | 0) - (a.pinned | 0) || ncmp(a, b));
   if (q) list = list.filter(d => !d._lk && fold(d.title).includes(fold(q)) || fold(ocrText(d.html)).includes(fold(q)) || fold(plain(d.html)).includes(fold(q)) || fold(attNames(d.html)).includes(fold(q)));
@@ -2490,7 +2499,7 @@ $('#notemenu').onclick = e => { if (!S.cur) return; const rc = e.currentTarget.g
   
   items.push(['Eliminar nota', () => $('#delnote').click(), 'red']); menu(items, rc.right - 200, rc.bottom + 4); }; $('#newnote').onclick = newNote; $('#lockbtn').onclick = lockApp; $('#lsearch').oninput = renderList;
 $('#newfolder').onclick = async () => { const n = await dialog('Nombre de la carpeta'); if (n && n.trim()) { await saveDoc({id: uid(), type: 'folder', name: n.trim(), icon: '', created: Date.now()}); renderFolders(); } };
-$('#gsearch').oninput = e => { const q = e.target.value, res = searchDocs(q), g = $('#gresults'); g.classList.toggle('hidden', !q.trim()); g.innerHTML = noteRows(res); g.querySelectorAll('.nrow').forEach(r => r.onclick = e => { if (e.target.closest('.ndots')) { noteMenu(r.dataset.n, r); return; } S.folder = 'all'; S.hl = q.trim(); openNote(r.dataset.n); }); };
+$('#gsearch').oninput = e => { const q = e.target.value, res = searchDocs(q), g = $('#gresults'); HLQ = q.trim(); g.classList.toggle('hidden', !q.trim()); g.innerHTML = noteRows(res); g.querySelectorAll('.nrow').forEach(r => r.onclick = e => { if (e.target.closest('.ndots')) { noteMenu(r.dataset.n, r); return; } S.folder = 'all'; S.hl = q.trim(); openNote(r.dataset.n); }); };
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu,#panel,#tools,.bm,.row2')) closeMenus(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); else { applyTheme(); if (KEY) { pullNeeded = true; kick(); ping(); processInbox(); } } });
 /* API local (busqueda futura solo sobre datos locales descifrados) y pruebas */
