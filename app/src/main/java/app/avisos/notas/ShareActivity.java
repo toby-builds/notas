@@ -172,6 +172,8 @@ public class ShareActivity extends android.app.Activity {
                             return "Demasiado grande (máximo 20 MB en total). No se guardó nada";
                         }
                         jSONArray = jSONArray2;
+                    } else {
+                        break;
                     }
                 }
                 inputStreamOpenInputStream.close();
