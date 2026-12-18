@@ -2316,7 +2316,7 @@ async function runTool(k) {
   else if (k === 'check') { doc().focus(); const an = getSelection().anchorNode; const was = an && (an.nodeType === 1 ? an : an.parentElement).closest('ul.chk'); document.execCommand('insertUnorderedList'); if (!was) { const an2 = getSelection().anchorNode; const ul = an2 && (an2.nodeType === 1 ? an2 : an2.parentElement).closest('ul'); if (ul) ul.className = 'chk'; } onEdit(); }
   else if (k === 'bullet') { doc().focus(); const an = getSelection().anchorNode; const ul = an && (an.nodeType === 1 ? an : an.parentElement).closest('ul.chk'); if (ul) { ul.classList.remove('chk'); onEdit(); } else exec('insertUnorderedList'); }
   else if (k === 'num') exec('insertOrderedList');
-  else if (k === 'quote') { doc().focus(); const an = getSelection().anchorNode; const q = an && (an.nodeType === 1 ? an : an.parentElement).closest('blockquote'); exec('formatBlock', q ? 'P' : 'BLOCKQUOTE'); }
+  else if (k === 'quote') { doc().focus(); const an = getSelection().anchorNode; const q = an && (an.nodeType === 1 ? an : an.parentElement).closest('blockquote'); exec('formatBlock', q ? 'P' : 'BLOCKQUOTE'); parrafoDespuesDeTodo(); }
   else if (k === 'link') { const sel = getSelection(); const saved = sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null; const u = await dialog('Dirección del enlace', 'https://'); if (u && /^https?:\/\//i.test(u)) { doc().focus(); if (saved) { sel.removeAllRanges(); sel.addRange(saved); } if (sel.isCollapsed) { const d = document.createElement('div'); d.innerHTML = cardHtml(u, ''); insertBlock(d.firstChild); } else { document.execCommand('createLink', false, u); onEdit(); } } }
   else if (k === 'scan') { if (window.scanOpen) scanOpen(); } else if (k === 'cam') $('#filecam').click(); else if (k === 'img') photoSheet(); else if (k === 'clip') $('#fileany').click();
   else if (k === 'hr') exec('insertHorizontalRule');
@@ -2610,6 +2610,12 @@ function ponCursor(nodo, alFinal) {
   const s = getSelection(); s.removeAllRanges(); s.addRange(r);
   try { doc().focus({preventScroll: true}); } catch (e) { doc().focus(); }
 }
+/* Si la nota termina en un bloque, se le deja un parrafo detras: asi siempre
+   hay donde tocar y donde escribir debajo, sin depender del navegador. */
+function parrafoDespuesDeTodo() {
+  const d = doc(); const ult = d.lastElementChild;
+  if (ult && ult.matches(WRAPS)) parrafoDespuesDe(ult);
+}
 function cursorAlFinal() {
   const d = doc();
   if (!d.children.length) { const p = document.createElement('p'); p.innerHTML = '<br>'; d.appendChild(p); }
@@ -2626,21 +2632,31 @@ function cursorEnBloque(b, y) {
 }
 /* El alto del texto llega hasta abajo: si no, el hueco de debajo es del marco y
    el toque ahi no pone el cursor en ningun sitio. */
+let altoT = 0;
 function altoDoc() {
-  const d = doc(), sc = $('#edscroll'); if (!d || !sc) return;
-  const usado = d.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
-  const alto = Math.max(220, sc.clientHeight - usado - 90);
-  if (Math.abs((parseFloat(d.style.minHeight) || 0) - alto) > 4) d.style.minHeight = alto + 'px';
+  clearTimeout(altoT);
+  altoT = setTimeout(() => {
+    const d = doc(), sc = $('#edscroll'); if (!d || !sc) return;
+    const usado = d.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+    const alto = Math.max(220, sc.clientHeight - usado - 90);
+    if (Math.abs((parseFloat(d.style.minHeight) || 0) - alto) > 4) d.style.minHeight = alto + 'px';
+  }, 120);
 }
+/* El toque no se cancela: si se cancela, el WebView se queda con el gesto a
+   medias y el cursor tarda en aparecer (eso era el "se traba" de la cita). Se
+   deja pasar el toque normal y, en el siguiente cuadro, se pone el cursor donde
+   toca. Asi el gesto termina siempre. */
 $('#edscroll').addEventListener('pointerdown', e => {
   const d = doc(); if (!d) return;
-  const dr = d.getBoundingClientRect();
   const t = e.target;
   if (t.closest && t.closest('#title,.trow,#tagrow,#localrow,#instbar')) return;
   const b = wrapDe(t);
-  if (b && (t === b || !(t.textContent || '').trim())) { e.preventDefault(); cursorEnBloque(b, e.clientY); return; }
-  if (e.clientY > dr.bottom - 2) { e.preventDefault(); cursorAlFinal(); }
-}, true);
+  const abajo = e.clientY > d.getBoundingClientRect().bottom - 2;
+  const enRelleno = b && (t === b || !(t.textContent || '').trim());
+  if (!enRelleno && !abajo) return;
+  const y = e.clientY;
+  requestAnimationFrame(() => { if (enRelleno) cursorEnBloque(b, y); else cursorAlFinal(); });
+}, {passive: true, capture: true});
 doc().addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
   const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return;
