@@ -8,6 +8,12 @@ public class MainActivity extends android.app.Activity {
     android.webkit.ValueCallback<android.net.Uri[]> chooser;
     android.webkit.PermissionRequest pendingPerm;
     android.webkit.WebView wv;
+    /* La web viva, para que el servicio de avisos pueda pedirle que sincronice. */
+    static java.lang.ref.WeakReference<android.webkit.WebView> viva;
+
+    static android.webkit.WebView web() {
+        return viva == null ? null : viva.get();
+    }
 
     @Override // android.app.Activity
     protected void onCreate(android.os.Bundle bundle) {
@@ -28,6 +34,8 @@ public class MainActivity extends android.app.Activity {
             getWindow().getDecorView().setImportantForAutofill(8);
         }
         setContentView(this.wv);
+        viva = new java.lang.ref.WeakReference<>(this.wv);
+        app.avisos.notas.Avisos.asegurarSuscripcion(this);
         android.webkit.WebSettings settings = this.wv.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);

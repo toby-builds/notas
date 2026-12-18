@@ -3,10 +3,19 @@ import java.util.Properties
 // Notas: envoltorio Android sobre la web que vive en assets/web.
 //
 // El envoltorio es codigo de framework puro (Activity + WebView + el puente
-// AndroidBridge); no usa androidx ni ninguna libreria de terceros, por eso aqui
-// no hay bloque de dependencies. La app de verdad es la web: assets/web.
+// AndroidBridge). La unica libreria de terceros es la de los avisos push
+// (firebase-messaging), y solo hace algo si hay google-services.json.
+// La app de verdad es la web: assets/web.
 plugins {
     id("com.android.application")
+}
+
+// El perro guardian (avisos push por Firebase) necesita google-services.json,
+// que sale de la consola de Firebase y no vive en este repositorio. Sin el
+// archivo la app compila y funciona igual, solo que sin avisos.
+val hayFirebase = file("google-services.json").exists()
+if (hayFirebase) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -54,4 +63,10 @@ android {
     packaging {
         resources.excludes += setOf("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.MF")
     }
+}
+
+dependencies {
+    // El servicio de avisos del perro guardian. Sin google-services.json no
+    // recibe identificador y la app sigue funcionando como siempre.
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
 }
