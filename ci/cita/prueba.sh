@@ -32,7 +32,7 @@ adb shell settings put global window_animation_scale 0 > /dev/null 2>&1
 adb shell settings put global transition_animation_scale 0 > /dev/null 2>&1
 adb shell settings put global animator_duration_scale 0 > /dev/null 2>&1
 
-if ! adb install -r apk/notas-prueba.apk; then
+if ! adb install -r apk/notas-emulador.apk; then
   anota "no se pudo instalar el APK"
   cap 99-no-instala
   exit 1
