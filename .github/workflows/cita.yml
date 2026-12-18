@@ -1,0 +1,78 @@
+name: Prueba de la cita en el emulador
+
+# Corre en el emulador de Android el flujo de la cita: nota nueva, cita, Enter,
+# tocar debajo y escribir. Deja las capturas en la rama cita-evidencia.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "flujos/cita-notas.yaml"
+      - "ci/cita/**"
+      - ".github/workflows/cita.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cita:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Traer el codigo
+        uses: actions/checkout@v5
+
+      - name: APK de la copia de prueba
+        run: |
+          set -e
+          mkdir -p apk
+          git fetch --depth 1 origin apk-prueba
+          git show "FETCH_HEAD:notas-prueba.apk" > apk/notas-prueba.apk
+          ls -l apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          if test -c /dev/kvm; then sudo chmod 666 /dev/kvm; fi
+          ls -l /dev/kvm
+
+      - name: Instalar Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Emulador y prueba
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r apk/notas-prueba.apk
+            adb shell pm grant com.toby.notas.prueba android.permission.POST_NOTIFICATIONS || true
+            mkdir -p evidencia
+            cd evidencia
+            maestro test ../flujos/cita-notas.yaml || echo "FLUJO FALLO" >> resultado.txt
+            echo "fin" >> resultado.txt
+            ls -l
+
+      - name: Dejar la evidencia en una rama
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/rama" && mkdir -p "$RUNNER_TEMP/rama"
+          cp -r evidencia/* "$RUNNER_TEMP/rama/" 2>/dev/null || true
+          cd "$RUNNER_TEMP/rama"
+          ls -l
+          git init -q -b cita-evidencia
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Evidencia de la cita" || echo "nada nuevo"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" cita-evidencia
