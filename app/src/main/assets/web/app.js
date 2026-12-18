@@ -1730,7 +1730,7 @@ function tbLoad() {
    "Formato" (Aa) y de su hoja "Mas herramientas": nada se pierde, solo deja de estar a la vista. */
 const BARKEYS = ['fmt', 'check', 'table', 'clip', 'rec'];
 const AAICON = '<span class="aa">Aa</span>';
-function tbRender() { const nm = Object.fromEntries(TOOLS); $('#tools').innerHTML = BARKEYS.map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); }
+function tbRender() { const nm = Object.fromEntries(TOOLS); $('#tools').innerHTML = BARKEYS.map(k => `<button data-k="${k}" aria-label="${k === 'fmt' ? 'Formato' : esc(nm[k] || k)}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); }
 /* Hoja generica de opciones en cuadricula: la usan el "+", la foto y el menu de barra. */
 function gridSheet(cls, titulo, opts) {
   document.querySelectorAll('.sheet2.' + cls).forEach(e => e.remove());

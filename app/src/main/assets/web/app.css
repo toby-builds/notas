@@ -115,7 +115,7 @@ h1.big{font-size:34px;margin:4px 16px 2px;font-weight:700;letter-spacing:.01em}
 
 .trow{display:flex;align-items:center;gap:8px}#noteicon{font-size:26px;width:38px;height:38px;border-radius:10px;color:var(--sub);flex:none}
 .emo{width:26px;font-size:22px;text-align:center;flex:none}
-#doc blockquote,#doc p.q{margin:8px 0;padding:6px 14px;border-left:4px solid var(--a);background:var(--tint);border-radius:0 10px 10px 0}
+#doc blockquote,#doc p.q{margin:8px 0;padding:6px 14px;border-left:4px solid var(--a)}
 #doc ul:not(.chk){padding-left:26px}#doc ul:not(.chk) li::marker{color:var(--a)}
 .emg{display:flex;flex-wrap:wrap;gap:6px;font-size:28px}.emg span{padding:4px 6px;border-radius:10px}.emg span:active{background:var(--tint)}
 
