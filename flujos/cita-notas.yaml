@@ -38,3 +38,4 @@ appId: com.toby.notas.prueba
 - inputText: "Debajo de la cita"
 - takeScreenshot: 06-escrito-debajo
 - takeScreenshot: 07-guardada
+# 0.76: la cita solo con la raya y el boton Aa con nombre.
