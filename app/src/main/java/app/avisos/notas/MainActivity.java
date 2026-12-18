@@ -13,7 +13,7 @@ public class MainActivity extends android.app.Activity {
     protected void onCreate(android.os.Bundle bundle) {
         super.onCreate(bundle);
         getWindow().setSoftInputMode(16);
-        boolean z = (getResources().getConfiguration().uiMode & 48) == 32 ? REQ_FILE : false;
+        boolean z = (getResources().getConfiguration().uiMode & 48) == 32;
         int i = z ? -16777216 : -855305;
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(i));
         getWindow().setStatusBarColor(i);
@@ -46,7 +46,7 @@ public class MainActivity extends android.app.Activity {
                 if (path == null || path.equals("/") || path.isEmpty()) {
                     path = "/index.html";
                 }
-                java.lang.String strSubstring = path.substring(app.avisos.notas.MainActivity.REQ_FILE);
+                java.lang.String strSubstring = path.substring(1);
                 try {
                     java.io.InputStream inputStreamOpen = app.avisos.notas.MainActivity.this.getAssets().open("web/" + strSubstring);
                     java.lang.String strMimeOf = app.avisos.notas.MainActivity.mimeOf(strSubstring);
@@ -89,7 +89,7 @@ public class MainActivity extends android.app.Activity {
             app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$2$$ExternalSyntheticLambda0
                 @Override // java.lang.Runnable
                 public final void run() {
-                    MainActivity.this.m1lambda$onPermissionRequest$0$appavisosnotasMainActivity$2(permissionRequest);
+                    m1lambda$onPermissionRequest$0$appavisosnotasMainActivity$2(permissionRequest);
                 }
             });
         }
@@ -97,10 +97,8 @@ public class MainActivity extends android.app.Activity {
         /* JADX INFO: renamed from: lambda$onPermissionRequest$0$app-avisos-notas-MainActivity$2, reason: not valid java name */
         /* synthetic */ void m1lambda$onPermissionRequest$0$appavisosnotasMainActivity$2(android.webkit.PermissionRequest permissionRequest) {
             java.util.ArrayList arrayList = new java.util.ArrayList();
-            java.lang.String[] resources = permissionRequest.getResources();
-            int length = resources.length;
-            for (int i = 0; i < length; i += app.avisos.notas.MainActivity.REQ_FILE) {
-                if (resources[i].equals("android.webkit.resource.AUDIO_CAPTURE") && app.avisos.notas.MainActivity.this.checkSelfPermission("android.permission.RECORD_AUDIO") != 0) {
+            for (java.lang.String str : permissionRequest.getResources()) {
+                if (str.equals("android.webkit.resource.AUDIO_CAPTURE") && app.avisos.notas.MainActivity.this.checkSelfPermission("android.permission.RECORD_AUDIO") != 0) {
                     arrayList.add("android.permission.RECORD_AUDIO");
                 }
             }
@@ -108,7 +106,7 @@ public class MainActivity extends android.app.Activity {
                 permissionRequest.grant(permissionRequest.getResources());
             } else {
                 app.avisos.notas.MainActivity.this.pendingPerm = permissionRequest;
-                app.avisos.notas.MainActivity.this.requestPermissions((java.lang.String[]) arrayList.toArray(new java.lang.String[0]), app.avisos.notas.MainActivity.REQ_PERM);
+                app.avisos.notas.MainActivity.this.requestPermissions((java.lang.String[]) arrayList.toArray(new java.lang.String[0]), 2);
             }
         }
 
@@ -131,9 +129,9 @@ public class MainActivity extends android.app.Activity {
                     intent.putExtra("output", app.avisos.notas.MainActivity.this.camUri);
                     intent.addFlags(3);
                     intent.setClipData(android.content.ClipData.newRawUri("foto", app.avisos.notas.MainActivity.this.camUri));
-                    app.avisos.notas.MainActivity.this.startActivityForResult(intent, app.avisos.notas.MainActivity.REQ_FILE);
+                    app.avisos.notas.MainActivity.this.startActivityForResult(intent, 1);
                 } else {
-                    app.avisos.notas.MainActivity.this.startActivityForResult(fileChooserParams.createIntent(), app.avisos.notas.MainActivity.REQ_FILE);
+                    app.avisos.notas.MainActivity.this.startActivityForResult(fileChooserParams.createIntent(), 1);
                 }
                 return true;
             } catch (java.lang.Exception e) {
@@ -171,7 +169,7 @@ public class MainActivity extends android.app.Activity {
     protected void onActivityResult(int i, int i2, android.content.Intent intent) {
         android.net.Uri[] uriArr;
         android.net.Uri data;
-        if (i != REQ_FILE || this.chooser == null) {
+        if (i != 1 || this.chooser == null) {
             return;
         }
         if (i2 != -1) {
@@ -187,7 +185,7 @@ public class MainActivity extends android.app.Activity {
             } else {
                 int itemCount = intent.getClipData().getItemCount();
                 android.net.Uri[] uriArr2 = new android.net.Uri[itemCount];
-                for (int i3 = 0; i3 < itemCount; i3 += REQ_FILE) {
+                for (int i3 = 0; i3 < itemCount; i3++) {
                     uriArr2[i3] = intent.getClipData().getItemAt(i3).getUri();
                 }
                 uriArr = uriArr2;
@@ -202,7 +200,7 @@ public class MainActivity extends android.app.Activity {
     @Override // android.app.Activity
     public void onRequestPermissionsResult(int i, java.lang.String[] strArr, int[] iArr) {
         android.webkit.PermissionRequest permissionRequest;
-        if (i != REQ_PERM || (permissionRequest = this.pendingPerm) == null) {
+        if (i != 2 || (permissionRequest = this.pendingPerm) == null) {
             return;
         }
         boolean z = false;
@@ -233,7 +231,7 @@ public class MainActivity extends android.app.Activity {
         this.wv.evaluateJavascript("(window.notasBack?window.notasBack():false)", new android.webkit.ValueCallback() { // from class: app.avisos.notas.MainActivity$$ExternalSyntheticLambda0
             @Override // android.webkit.ValueCallback
             public final void onReceiveValue(java.lang.Object obj) {
-                MainActivity.this.m0lambda$onKeyDown$0$appavisosnotasMainActivity((java.lang.String) obj);
+                m0lambda$onKeyDown$0$appavisosnotasMainActivity((java.lang.String) obj);
             }
         });
         return true;
@@ -277,7 +275,7 @@ public class MainActivity extends android.app.Activity {
                 app.avisos.notas.MainActivity.this.wv.post(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$3$$ExternalSyntheticLambda0
                     @Override // java.lang.Runnable
                     public final void run() {
-                        MainActivity.this.m2lambda$ping$0$appavisosnotasMainActivity$3();
+                        m2lambda$ping$0$appavisosnotasMainActivity$3();
                     }
                 });
             }
@@ -356,7 +354,7 @@ public class MainActivity extends android.app.Activity {
             app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda4
                 @Override // java.lang.Runnable
                 public final void run() {
-                    MainActivity.this.m3lambda$js$0$appavisosnotasMainActivity$Bridge(str);
+                    m3lambda$js$0$appavisosnotasMainActivity$Bridge(str);
                 }
             });
         }
@@ -425,8 +423,8 @@ public class MainActivity extends android.app.Activity {
                 }
                 javax.crypto.SecretKey secretKey = (javax.crypto.SecretKey) keyStore.getKey("notas_dev", null);
                 javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                cipher.init(app.avisos.notas.MainActivity.REQ_FILE, secretKey);
-                rp().edit().putString("ct", android.util.Base64.encodeToString(cipher.doFinal(str.getBytes("UTF-8")), app.avisos.notas.MainActivity.REQ_PERM)).putString("iv", android.util.Base64.encodeToString(cipher.getIV(), app.avisos.notas.MainActivity.REQ_PERM)).apply();
+                cipher.init(1, secretKey);
+                rp().edit().putString("ct", android.util.Base64.encodeToString(cipher.doFinal(str.getBytes("UTF-8")), 2)).putString("iv", android.util.Base64.encodeToString(cipher.getIV(), 2)).apply();
                 return true;
             } catch (java.lang.Throwable th) {
                 return false;
@@ -446,8 +444,8 @@ public class MainActivity extends android.app.Activity {
                     return "";
                 }
                 javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                cipher.init(app.avisos.notas.MainActivity.REQ_PERM, secretKey, new javax.crypto.spec.GCMParameterSpec(128, android.util.Base64.decode(rp().getString("iv", ""), app.avisos.notas.MainActivity.REQ_PERM)));
-                return new java.lang.String(cipher.doFinal(android.util.Base64.decode(rp().getString("ct", ""), app.avisos.notas.MainActivity.REQ_PERM)), "UTF-8");
+                cipher.init(2, secretKey, new javax.crypto.spec.GCMParameterSpec(128, android.util.Base64.decode(rp().getString("iv", ""), 2)));
+                return new java.lang.String(cipher.doFinal(android.util.Base64.decode(rp().getString("ct", ""), 2)), "UTF-8");
             } catch (java.lang.Throwable th) {
                 return "";
             }
@@ -472,7 +470,7 @@ public class MainActivity extends android.app.Activity {
                 int i2 = 0;
                 while (i < length) {
                     java.io.File file = fileArrListFiles[i];
-                    int i3 = i2 + app.avisos.notas.MainActivity.REQ_FILE;
+                    int i3 = i2 + 1;
                     if (i2 >= 200) {
                         break;
                     }
@@ -490,7 +488,7 @@ public class MainActivity extends android.app.Activity {
                     jSONObject.put("n", file.getName());
                     jSONObject.put("d", byteArrayOutputStream.toString("UTF-8"));
                     jSONArray.put(jSONObject);
-                    i += app.avisos.notas.MainActivity.REQ_FILE;
+                    i++;
                     i2 = i3;
                 }
                 return jSONArray.toString();
@@ -513,12 +511,12 @@ public class MainActivity extends android.app.Activity {
                 int i2 = 0;
                 while (i < length) {
                     java.io.File file = fileArrListFiles[i];
-                    int i3 = i2 + app.avisos.notas.MainActivity.REQ_FILE;
+                    int i3 = i2 + 1;
                     if (i2 >= 200) {
                         break;
                     }
                     jSONArray.put(file.getName());
-                    i += app.avisos.notas.MainActivity.REQ_FILE;
+                    i++;
                     i2 = i3;
                 }
                 return jSONArray.toString();
@@ -565,9 +563,8 @@ public class MainActivity extends android.app.Activity {
             try {
                 java.io.File[] fileArrListFiles = new java.io.File(app.avisos.notas.MainActivity.this.getFilesDir(), "inbox").listFiles();
                 if (fileArrListFiles != null) {
-                    int length = fileArrListFiles.length;
-                    for (int i = 0; i < length; i += app.avisos.notas.MainActivity.REQ_FILE) {
-                        fileArrListFiles[i].delete();
+                    for (java.io.File file : fileArrListFiles) {
+                        file.delete();
                     }
                 }
                 app.avisos.notas.MainActivity.this.getSharedPreferences("share", 0).edit().clear().apply();
@@ -579,9 +576,8 @@ public class MainActivity extends android.app.Activity {
             try {
                 java.io.File[] fileArrListFiles = file.listFiles();
                 if (fileArrListFiles != null) {
-                    int length = fileArrListFiles.length;
-                    for (int i = 0; i < length; i += app.avisos.notas.MainActivity.REQ_FILE) {
-                        fileArrListFiles[i].delete();
+                    for (java.io.File file2 : fileArrListFiles) {
+                        file2.delete();
                     }
                 }
                 file.delete();
@@ -635,7 +631,7 @@ public class MainActivity extends android.app.Activity {
                         arrayList2.add(jSONObject.optString("m", "application/octet-stream"));
                         length += (long) bArrDecode.length;
                         sb.append(strReplaceAll).append(" ").append(bArrDecode.length / 1024).append(" KB; ");
-                        i += app.avisos.notas.MainActivity.REQ_FILE;
+                        i++;
                         jSONArray = jSONArray2;
                         file = file3;
                     } catch (java.lang.Throwable th) {
@@ -651,7 +647,7 @@ public class MainActivity extends android.app.Activity {
                         intent.putExtra("android.intent.extra.SUBJECT", str);
                     }
                 } else {
-                    if (arrayList.size() == app.avisos.notas.MainActivity.REQ_FILE) {
+                    if (arrayList.size() == 1) {
                         intent = new android.content.Intent("android.intent.action.SEND");
                         intent.setType((java.lang.String) arrayList2.get(0));
                         intent.putExtra("android.intent.extra.STREAM", arrayList.get(0));
@@ -659,7 +655,7 @@ public class MainActivity extends android.app.Activity {
                         android.content.Intent intent2 = new android.content.Intent("android.intent.action.SEND_MULTIPLE");
                         java.lang.String str4 = ((java.lang.String) arrayList2.get(0)).split("/")[0];
                         java.util.Iterator it = arrayList2.iterator();
-                        boolean z = app.avisos.notas.MainActivity.REQ_FILE;
+                        boolean z = true;
                         while (it.hasNext()) {
                             if (!((java.lang.String) it.next()).startsWith(str4 + "/")) {
                                 z = false;
@@ -673,22 +669,22 @@ public class MainActivity extends android.app.Activity {
                         intent.putExtra("android.intent.extra.SUBJECT", str);
                     }
                     android.content.ClipData clipDataNewRawUri = android.content.ClipData.newRawUri("nota", (android.net.Uri) arrayList.get(0));
-                    for (int i3 = app.avisos.notas.MainActivity.REQ_FILE; i3 < arrayList.size(); i3 += app.avisos.notas.MainActivity.REQ_FILE) {
+                    for (int i3 = 1; i3 < arrayList.size(); i3++) {
                         clipDataNewRawUri.addItem(new android.content.ClipData.Item((android.net.Uri) arrayList.get(i3)));
                     }
                     intent.setClipData(clipDataNewRawUri);
-                    intent.addFlags(app.avisos.notas.MainActivity.REQ_FILE);
+                    intent.addFlags(1);
                 }
                 app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda0
                     @Override // java.lang.Runnable
                     public final void run() {
-                        MainActivity.this.m6lambda$shareOut$1$appavisosnotasMainActivity$Bridge(intent);
+                        m6lambda$shareOut$1$appavisosnotasMainActivity$Bridge(intent);
                     }
                 });
                 new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda1
                     @Override // java.lang.Runnable
                     public final void run() {
-                        MainActivity.this.m7lambda$shareOut$2$appavisosnotasMainActivity$Bridge(file4);
+                        m7lambda$shareOut$2$appavisosnotasMainActivity$Bridge(file4);
                     }
                 }, 600000L);
                 return "OK|" + arrayList.size() + "|" + (length / 1024) + "|" + ((java.lang.Object) sb) + "tipo " + intent.getType();
@@ -736,7 +732,7 @@ public class MainActivity extends android.app.Activity {
             app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda3
                 @Override // java.lang.Runnable
                 public final void run() {
-                    MainActivity.this.m5lambda$prompt$4$appavisosnotasMainActivity$Bridge(z, cipher, str);
+                    m5lambda$prompt$4$appavisosnotasMainActivity$Bridge(z, cipher, str);
                 }
             });
         }
@@ -751,7 +747,7 @@ public class MainActivity extends android.app.Activity {
                 subtitle.setNegativeButton("Usar contraseña", app.avisos.notas.MainActivity.this.getMainExecutor(), new android.content.DialogInterface.OnClickListener() { // from class: app.avisos.notas.MainActivity$Bridge$$ExternalSyntheticLambda2
                     @Override // android.content.DialogInterface.OnClickListener
                     public final void onClick(android.content.DialogInterface dialogInterface, int i) {
-                        MainActivity.this.m4lambda$prompt$3$appavisosnotasMainActivity$Bridge(dialogInterface, i);
+                        m4lambda$prompt$3$appavisosnotasMainActivity$Bridge(dialogInterface, i);
                     }
                 });
                 subtitle.build().authenticate(new android.hardware.biometrics.BiometricPrompt.CryptoObject(cipher), new android.os.CancellationSignal(), app.avisos.notas.MainActivity.this.getMainExecutor(), new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() { // from class: app.avisos.notas.MainActivity.Bridge.1
@@ -760,10 +756,10 @@ public class MainActivity extends android.app.Activity {
                         try {
                             javax.crypto.Cipher cipher2 = authenticationResult.getCryptoObject().getCipher();
                             if (z) {
-                                app.avisos.notas.MainActivity.Bridge.this.sp().edit().putString("ct", android.util.Base64.encodeToString(cipher2.doFinal(str.getBytes("UTF-8")), app.avisos.notas.MainActivity.REQ_PERM)).putString("iv", android.util.Base64.encodeToString(cipher2.getIV(), app.avisos.notas.MainActivity.REQ_PERM)).apply();
+                                app.avisos.notas.MainActivity.Bridge.this.sp().edit().putString("ct", android.util.Base64.encodeToString(cipher2.doFinal(str.getBytes("UTF-8")), 2)).putString("iv", android.util.Base64.encodeToString(cipher2.getIV(), 2)).apply();
                                 app.avisos.notas.MainActivity.Bridge.this.res(true, "");
                             } else {
-                                app.avisos.notas.MainActivity.Bridge.this.res(true, new java.lang.String(cipher2.doFinal(android.util.Base64.decode(app.avisos.notas.MainActivity.Bridge.this.sp().getString("ct", ""), app.avisos.notas.MainActivity.REQ_PERM)), "UTF-8"));
+                                app.avisos.notas.MainActivity.Bridge.this.res(true, new java.lang.String(cipher2.doFinal(android.util.Base64.decode(app.avisos.notas.MainActivity.Bridge.this.sp().getString("ct", ""), 2)), "UTF-8"));
                             }
                         } catch (java.lang.Throwable th) {
                             app.avisos.notas.MainActivity.Bridge.this.res(false, "dec: " + th);
@@ -796,12 +792,12 @@ public class MainActivity extends android.app.Activity {
                 javax.crypto.KeyGenerator keyGenerator = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore");
                 android.security.keystore.KeyGenParameterSpec.Builder invalidatedByBiometricEnrollment = new android.security.keystore.KeyGenParameterSpec.Builder("notas_bio", 3).setBlockModes("GCM").setEncryptionPaddings("NoPadding").setKeySize(256).setUserAuthenticationRequired(true).setInvalidatedByBiometricEnrollment(true);
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
-                    invalidatedByBiometricEnrollment.setUserAuthenticationParameters(0, app.avisos.notas.MainActivity.REQ_PERM);
+                    invalidatedByBiometricEnrollment.setUserAuthenticationParameters(0, 2);
                 }
                 keyGenerator.init(invalidatedByBiometricEnrollment.build());
                 javax.crypto.SecretKey secretKeyGenerateKey = keyGenerator.generateKey();
                 javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                cipher.init(app.avisos.notas.MainActivity.REQ_FILE, secretKeyGenerateKey);
+                cipher.init(1, secretKeyGenerateKey);
                 prompt(cipher, true, str);
             } catch (java.lang.Throwable th) {
                 res(false, "enroll: " + th);
@@ -815,9 +811,9 @@ public class MainActivity extends android.app.Activity {
                 java.security.KeyStore keyStore = java.security.KeyStore.getInstance("AndroidKeyStore");
                 keyStore.load(null);
                 javax.crypto.SecretKey secretKey = (javax.crypto.SecretKey) keyStore.getKey("notas_bio", null);
-                byte[] bArrDecode = android.util.Base64.decode(sp().getString("iv", ""), app.avisos.notas.MainActivity.REQ_PERM);
+                byte[] bArrDecode = android.util.Base64.decode(sp().getString("iv", ""), 2);
                 javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                cipher.init(app.avisos.notas.MainActivity.REQ_PERM, secretKey, new javax.crypto.spec.GCMParameterSpec(128, bArrDecode));
+                cipher.init(2, secretKey, new javax.crypto.spec.GCMParameterSpec(128, bArrDecode));
                 prompt(cipher, false, null);
             } catch (android.security.keystore.KeyPermanentlyInvalidatedException e) {
                 str = "invalid";

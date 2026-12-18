@@ -11,9 +11,9 @@ public class ShareCrypto {
             int i3 = i + 2;
             int i4 = ((bArr[i] & 255) << 16) | (i2 < bArr.length ? (bArr[i2] & 255) << 8 : 0) | (i3 < bArr.length ? bArr[i3] & 255 : 0);
             char cCharAt = '=';
-            java.lang.StringBuilder sbAppend = sb.append(AL.charAt((i4 >> 18) & 63)).append(AL.charAt((i4 >> 12) & 63)).append(i2 < bArr.length ? AL.charAt((i4 >> 6) & 63) : '=');
+            java.lang.StringBuilder sbAppend = sb.append("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".charAt((i4 >> 18) & 63)).append("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".charAt((i4 >> 12) & 63)).append(i2 < bArr.length ? "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".charAt((i4 >> 6) & 63) : '=');
             if (i3 < bArr.length) {
-                cCharAt = AL.charAt(i4 & 63);
+                cCharAt = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".charAt(i4 & 63);
             }
             sbAppend.append(cCharAt);
         }
@@ -26,7 +26,7 @@ public class ShareCrypto {
         int iIndexOf = 0;
         int i = 0;
         for (int i2 = 0; i2 < strReplaceAll.length(); i2++) {
-            iIndexOf = (iIndexOf << 6) | AL.indexOf(strReplaceAll.charAt(i2));
+            iIndexOf = (iIndexOf << 6) | "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".indexOf(strReplaceAll.charAt(i2));
             i += 6;
             if (i >= 8) {
                 i -= 8;

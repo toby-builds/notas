@@ -29,7 +29,7 @@ public class ShareActivity extends android.app.Activity {
             new java.lang.Thread(new java.lang.Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda1
                 @Override // java.lang.Runnable
                 public final void run() {
-                    ShareActivity.this.m9lambda$onCreate$1$appavisosnotasShareActivity(intent, arrayList);
+                    m9lambda$onCreate$1$appavisosnotasShareActivity(intent, arrayList);
                 }
             }).start();
         } else {
@@ -61,7 +61,7 @@ public class ShareActivity extends android.app.Activity {
         runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda0
             @Override // java.lang.Runnable
             public final void run() {
-                ShareActivity.this.m8lambda$onCreate$0$appavisosnotasShareActivity(strSave, zStartsWith);
+                m8lambda$onCreate$0$appavisosnotasShareActivity(strSave, zStartsWith);
             }
         });
     }
@@ -165,7 +165,7 @@ public class ShareActivity extends android.app.Activity {
                         byteArrayOutputStream.write(bArr, 0, i5);
                         org.json.JSONArray jSONArray2 = jSONArray;
                         j += (long) i5;
-                        if (j > MAX) {
+                        if (j > 20971520) {
                             inputStreamOpenInputStream.close();
                             return "Demasiado grande (máximo 20 MB en total). No se guardó nada";
                         }
