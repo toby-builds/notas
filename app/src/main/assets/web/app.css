@@ -467,3 +467,46 @@ body.tbedit #panel{display:none!important}
 .nrow .hl,mark.hl{background:var(--hl);color:inherit;border-radius:3px;padding:0 1px}
 :root[data-t=d] .ndots{color:#c7c7cc}
 :root[data-t=d] .fdots{color:#c7c7cc}
+/* === Barra inferior y boton de crear nota, medidos sobre Apple Notas ===
+   Sobre una captura suya a 3x (1179x2556 = 393x852 pt): pildora de buscar de 48 pt de
+   alto y radio 24, margen de 28 pt a los lados, circulo de crear nota de 48 pt con 12 pt
+   de separacion y el lapiz en negro. Antes la pildora no encogia (el input empujaba) y el
+   circulo amarillo se salia 33 dp por la derecha: por eso se veia cortado en la esquina. */
+.dock{padding:8px 28px calc(16px + env(safe-area-inset-bottom))!important;align-items:center}
+.dockmain{display:flex;align-items:center;gap:12px;min-width:0;width:100%}
+.searchpill,#lsearchwrap{flex:1 1 0%;min-width:0;height:48px;padding:0 16px;border-radius:24px;background:var(--card);box-shadow:0 1px 2px #0000000f;display:flex;align-items:center;gap:8px}
+#lsearchwrap input,.searchpill input{flex:1;min-width:0;border:0;border-radius:0;background:transparent!important;padding:0;font-size:17px;color:var(--ink);outline:0}
+.fab{flex:none;width:48px;height:48px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px #0000000f;color:var(--ink);display:flex;align-items:center;justify-content:center}
+.fab svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.fab:active{background:var(--field)}
+
+/* === Barra del editor, como la de Apple: una pildora con cinco iconos === */
+#toolbar{position:absolute;left:0;right:0;bottom:0;background:transparent;border:0;display:flex;align-items:center;gap:10px;padding:6px 16px calc(16px + env(safe-area-inset-bottom));z-index:5}
+#tools{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:2px;height:48px;padding:0 8px;border-radius:24px;background:var(--card);box-shadow:0 1px 2px #0000000f;overflow:visible}
+#tools button{flex:0 0 auto;width:46px;height:44px;border-radius:14px;color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
+#tools button.on{color:var(--a)}
+#tools button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#tools .aa{font:600 21px/1 Inter;letter-spacing:-.02em}
+#selbar{flex:1 1 auto;justify-content:space-around;height:48px;padding:0 4px;border-radius:24px;background:var(--card);box-shadow:0 1px 2px #0000000f}
+#selbar button{width:44px;height:44px;font-size:18px;font-weight:700;border-radius:50%}
+#selbar #colorsel,#selbar #marksel,#selbar #sharesel{background:transparent;color:var(--ink)}
+#selbar #delsel{background:transparent;color:var(--red)}
+#micbtn{display:none!important}
+
+/* === Panel de formato (Aa), como el de Apple Notas === */
+#fmtcard{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -3px 24px #00000026;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}
+#fmtcard .fhead{display:flex;align-items:center;justify-content:space-between;margin:0 2px 12px}
+#fmtcard .fhead b{font-size:19px;font-weight:700}
+#fmtcard .fx{width:30px;height:30px;border-radius:50%;background:var(--field);color:var(--sub);display:flex;align-items:center;justify-content:center;font-size:14px}
+#fmtcard .frow{display:flex;align-items:center;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
+#fmtcard .frow::-webkit-scrollbar{display:none}
+#fmtcard .frow.fm{margin-top:10px}
+#fmtcard .fseg{display:flex;align-items:center;gap:2px;background:var(--field);border-radius:12px;padding:3px;flex:none}
+#fmtcard .fseg button{min-width:40px;height:34px;border-radius:9px;color:var(--ink);font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center}
+#fmtcard .fseg button.on{background:var(--a);color:#1c1c1e}
+#fmtcard .fseg svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#fmtcard .ftxt{height:34px;padding:0 14px;border-radius:10px;color:var(--ink);font-size:15.5px;white-space:nowrap;flex:none;border:0;background:transparent}
+#fmtcard .ftxt.on{background:var(--a);color:#1c1c1e;font-weight:600}
+#fmtcard .fdot{width:44px;height:40px;border-radius:12px;background:var(--field);display:flex;align-items:center;justify-content:center;flex:none}
+#fmtcard .fdot i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px #00000018}
+#fmtcard .fmore{margin-top:12px;width:100%;height:44px;border-radius:12px;background:var(--field);color:var(--ink);font-size:15.5px;font-weight:600}

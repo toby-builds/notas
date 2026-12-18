@@ -1205,6 +1205,7 @@ $('#biobtn').onclick = async () => {
 /* ---------- Navegacion ---------- */
 function setView(v) { S.view = v; for (const id of ['lock', 'folders', 'list', 'editor']) $('#' + id).classList.toggle('hidden', id !== v); syncBars(); }
 function show(v) {
+  document.querySelectorAll('#fmtcard').forEach(e => e.remove());
   setView(v);
   if (v === 'folders') renderFolders(); if (v === 'list') renderList();
   closeMenus();
@@ -1212,7 +1213,7 @@ function show(v) {
   chip();
 }
 window.addEventListener('popstate', () => { if (!KEY) return; const h = location.hash.slice(1) || 'lock'; if (h !== S.view && ['folders', 'list', 'editor'].includes(h)) { if (S.view === 'editor') flushSave(); setView(h); if (h === 'list') renderList(); if (h === 'folders') renderFolders(); } });
-window.notasBack = () => { if (!$('#dialog').classList.contains('hidden')) { $('#dlgcancel').click(); return true; } if (!$('#menu').classList.contains('hidden') || !$('#panel').classList.contains('hidden')) { closeMenus(); return true; } if (S.view === 'editor') { flushSave(); show('list'); return true; } if (S.view === 'list') { show('folders'); return true; } return false; };
+window.notasBack = () => { if (document.querySelector('#fmtcard')) { document.querySelectorAll('#fmtcard').forEach(e => e.remove()); return true; } if (!$('#dialog').classList.contains('hidden')) { $('#dlgcancel').click(); return true; } if (!$('#menu').classList.contains('hidden') || !$('#panel').classList.contains('hidden')) { closeMenus(); return true; } if (S.view === 'editor') { flushSave(); show('list'); return true; } if (S.view === 'list') { show('folders'); return true; } return false; };
 const LOCKMSG = 'Usa tu contraseña de siempre. Es una sola y con ella abres tus notas en cualquier teléfono.';
 function lockApp() { try { AndroidBridge.shareClean(); } catch (e) {} flushSave(); KEY = null; AUTH = null; FK.clear(); S.docs.clear(); S.cur = null; $('#pw2').classList.add('hidden'); $('#pw2').value = ''; $('#pw').value = ''; $('#lockmsg').textContent = LOCKMSG; try { localStorage.setItem('manualLock', '1'); } catch (e) {} $('#lockerr').textContent = ''; show('lock'); bioUi(); }
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hidden'), 2500); }
@@ -1723,7 +1724,12 @@ function tbLoad() {
   TOOLS.forEach(t => { if (!seen.has(t[0])) out.push(t[0]); });
   return out;
 }
-function tbRender() { const nm = Object.fromEntries(TOOLS); $('#tools').innerHTML = tbLoad().map(k => `<button data-k="${k}" aria-label="${nm[k]}">${ICONS[k]}</button>`).join(''); }
+/* La barra del editor, como la de Apple Notas: cinco iconos nada mas (Aa, lista de
+   comprobacion, tabla, adjuntar y microfono). Todo lo demas sigue existiendo dentro de
+   "Formato" (Aa) y de su hoja "Mas herramientas": nada se pierde, solo deja de estar a la vista. */
+const BARKEYS = ['fmt', 'check', 'table', 'clip', 'rec'];
+const AAICON = '<span class="aa">Aa</span>';
+function tbRender() { const nm = Object.fromEntries(TOOLS); $('#tools').innerHTML = BARKEYS.map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); }
 /* Hoja generica de opciones en cuadricula: la usan el "+", la foto y el menu de barra. */
 function gridSheet(cls, titulo, opts) {
   document.querySelectorAll('.sheet2.' + cls).forEach(e => e.remove());
@@ -1806,15 +1812,61 @@ function attachSheet() {
   w.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => { const k = b.dataset.k; w.remove(); runTool(k); });
   return w;
 }
+/* Panel de formato, calcado del de Apple Notas: se abre con Aa y trae los estilos de
+   parrafo, negrita/cursiva/subrayado/tachado, color de letra, resaltador, listas,
+   sangria, cita y enlace. "Mas herramientas" abre la hoja con todas las demas. */
+function fmtPanel() {
+  selSnapshot();
+  document.querySelectorAll('#fmtcard').forEach(e => e.remove());
+  closeMenus();
+  const nm = Object.fromEntries(TOOLS);
+  const w = document.createElement('div'); w.id = 'fmtcard';
+  w.innerHTML =
+    '<div class="fhead"><b>Formato</b><button class="fx" data-x="1" aria-label="Cerrar">✕</button></div>' +
+    '<div class="frow">' + [['H1', 'Título'], ['H2', 'Encabezado'], ['H3', 'Subtítulo'], ['P', 'Cuerpo']]
+      .map(x => `<button class="ftxt" data-h="${x[0]}">${x[1]}</button>`).join('') + '</div>' +
+    '<div class="frow fm">' +
+      '<div class="fseg">' + ['B', 'I', 'U', 'S'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k}</button>`).join('') + '</div>' +
+      '<button class="fdot" data-p="brush" aria-label="Color del texto"><i style="background:var(--a)"></i></button>' +
+      '<button class="fdot" data-p="mark" aria-label="Resaltador"><i style="background:var(--hl)"></i></button>' +
+    '</div>' +
+    '<div class="frow fm">' +
+      '<div class="fseg">' + ['bullet', 'num', 'check'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+      '<div class="fseg">' + ['outdent', 'indent'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+      '<div class="fseg">' + ['quote', 'link'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+    '</div>' +
+    '<button class="fmore" data-more="1">Más herramientas</button>';
+  document.body.appendChild(w);
+  w.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
+  w.querySelector('[data-x]').onclick = () => w.remove();
+  w.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { exec('formatBlock', b.dataset.h); markFmt(); });
+  w.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { await runTool(b.dataset.k); markFmt(); });
+  w.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { w.remove(); runTool(b.dataset.p); });
+  w.querySelector('[data-more]').onclick = () => { w.remove(); toolsSheet(); };
+  markFmt();
+}
+/* Pinta en el panel lo que ya esta puesto donde esta el cursor. */
+function markFmt() {
+  const q = c => { try { return document.queryCommandState(c); } catch (e) { return false; } };
+  /* Con la nota vacia el navegador contesta que si a todo (negrita incluida). Solo se
+     marca cuando hay texto de verdad bajo el cursor o una seleccion. */
+  const an = getSelection().anchorNode;
+  const hayTexto = !!(an && ((an.nodeType === 3 && an.nodeValue.trim()) || (an.nodeType === 1 && an.textContent.trim())));
+  const bl = ((document.queryCommandValue('formatBlock') || '').toLowerCase() || 'p');
+  $$('#fmtcard [data-h]').forEach(b => b.classList.toggle('on', b.dataset.h.toLowerCase() === bl));
+  $$('#fmtcard [data-k]').forEach(b => { const k = b.dataset.k; b.classList.toggle('on', hayTexto && ((k === 'B' && q('bold')) || (k === 'I' && q('italic')) || (k === 'U' && q('underline')) || (k === 'S' && q('strikeThrough')) || (k === 'num' && q('insertOrderedList')) || (k === 'bullet' && q('insertUnorderedList')) || (k === 'check' && q('insertUnorderedList')))); });
+  /* El estilo puesto tiene que verse: la fila se corre hasta el. */
+  const on = document.querySelector('#fmtcard [data-h].on');
+  if (on && on.scrollIntoView) { try { on.scrollIntoView({block: 'nearest', inline: 'center'}); } catch (e) {} }
+}
 function toolsSheet() {
   document.querySelectorAll('.sheet2').forEach(e => e.remove());
   closeMenus();
-  const nm = Object.fromEntries(TOOLS); nm.cfg = 'Personalizar la barra';
+  const nm = Object.fromEntries(TOOLS);
   const ks = tbLoad();
   const w = document.createElement('div'); w.className = 'sheet2 tools2';
   w.innerHTML = '<div class="box2"><p class="t2">Todas las herramientas</p><div class="tg">' +
     ks.map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}"><span class="ti">${ICONS[k]}</span><span class="tn">${esc(nm[k] || k)}</span></button>`).join('') +
-    `<button data-k="cfg" aria-label="Ordenar la barra"><span class="ti">${ICONS.cfg}</span><span class="tn">Ordenar la barra</span></button>` +
     '</div><div class="row2b"><button class="link" id="tclose">Cerrar</button></div></div>';
   document.body.appendChild(w);
   w.querySelector('#tclose').onclick = () => w.remove();
@@ -2037,7 +2089,10 @@ async function openNote(id) {
   renderTags();
   const f = S.docs.get(n.folder); $('#edfolder').textContent = f ? f.name : 'Notas'; $('#eddate').textContent = new Date(n.updated).toLocaleString('es', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   const __sc=document.getElementById('edscroll'); if(__sc) __sc.scrollTop=0;
-  show('editor'); localUi(n); titleFit(); hydrateMedia(); if (!n.html) setTimeout(() => $('#title').focus(), 300);
+  show('editor'); localUi(n); titleFit(); hydrateMedia();
+  /* Nota nueva: el cursor va al titulo de una vez, sin temporizador. Con el temporizador el
+     toque ya se habia cerrado y Android no abria el teclado: la nota quedaba sin donde escribir. */
+  if (!n.html) { const tt = $('#title'); try { tt.focus({preventScroll: true}); tt.setSelectionRange(0, 0); } catch (e) { tt.focus(); } }
   if(__sc){ __sc.scrollTop=0; requestAnimationFrame(()=>{ __sc.scrollTop=0; }); }
   instBar(n); const hl = S.hl; S.hl = ''; if (hl) setTimeout(() => highlightHits(hl), 60);
 }
@@ -2056,6 +2111,9 @@ function highlightHits(q) {
 function stripHits(c) { c.querySelectorAll('mark.hit').forEach(m => m.replaceWith(document.createTextNode(m.textContent))); c.normalize(); }
 $('#noteicon').onclick = async () => { if (!S.cur) return; const v = await pickEmoji('Emoji de la nota', S.cur.icon || ''); if (v !== null) { S.cur.icon = v; $('#noteicon').textContent = S.cur.icon || '＋'; await saveDoc(S.cur); refreshLists(); } };
 async function newNote() {
+  /* El foco se pide aqui, dentro del toque: guardar la nota es asincrono y al volver del
+     await Android ya no considera que haya gesto, asi que no abre el teclado. */
+  try { const tt = $('#title'); tt.value = ''; tt.focus({preventScroll: true}); } catch (e) {}
   const fd = S.docs.get(S.folder); const fid = fd && fd.type === 'folder' ? S.folder : ([...S.docs.values()].find(d => d.type === 'folder' && !d.deleted && !d.lk) || [...S.docs.values()].find(d => d.type === 'folder' && !d.deleted)).id;
   { const ff = S.docs.get(fid); if (ff && ff.lk && !FK.has(fid)) { if (!(await promptUnlock(fid))) return; } }
   const n = {id: uid(), type: 'note', folder: fid, title: '', html: '', created: Date.now(), updated: Date.now()}; await saveDoc(n); openNote(n.id);
@@ -2223,6 +2281,7 @@ async function runTool(k) {
     p0.dataset.t = ''; panel('mark'); markColors(); markActive();
     return;
   }
+  if (k === 'fmt') { fmtPanel(); return; }
   if (k === 'att' || k === 'plus') { insertSheet(); return; }
   if (k === 'slash') { toolsSheet(); return; }
   if (k === 'rec') { $('#micbtn').click(); return; }
@@ -2503,7 +2562,7 @@ $('#notemenu').onclick = e => { if (!S.cur) return; const rc = e.currentTarget.g
   items.push(['Historial de cambios', () => instHistory(n)]);
   items.push(['Cambiar el icono de la nota', () => $('#noteicon').click()]);
   
-  items.push(['Eliminar nota', () => $('#delnote').click(), 'red']); menu(items, rc.right - 200, rc.bottom + 4); }; $('#newnote').onclick = newNote; $('#lockbtn').onclick = lockApp; $('#lsearch').oninput = renderList;
+  items.push(['Eliminar nota', () => $('#delnote').click(), 'red']); menu(items, rc.right - 200, rc.bottom + 4); }; $('#newnote').onclick = newNote; $('#newnotef').onclick = newNote; $('#lockbtn').onclick = lockApp; $('#lsearch').oninput = renderList;
 $('#newfolder').onclick = async () => { const n = await dialog('Nombre de la carpeta'); if (n && n.trim()) { await saveDoc({id: uid(), type: 'folder', name: n.trim(), icon: '', created: Date.now()}); renderFolders(); } };
 $('#gsearch').oninput = e => { const q = e.target.value, res = searchDocs(q), g = $('#gresults'); HLQ = q.trim(); g.classList.toggle('hidden', !q.trim()); g.innerHTML = noteRows(res); g.querySelectorAll('.nrow').forEach(r => r.onclick = e => { if (e.target.closest('.ndots')) { noteMenu(r.dataset.n, r); return; } S.folder = 'all'; S.hl = q.trim(); openNote(r.dataset.n); }); };
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu,#panel,#tools,.bm,.row2')) closeMenus(); });
@@ -2538,9 +2597,10 @@ else if (bioOn()) setTimeout(() => { if (!KEY) bioLogin(); }, 1200);
 
 /* ---------- Compartir solo la selección ---------- */
 function selText() { const sel = getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return ''; const d = $('#doc'); const r = sel.getRangeAt(0); if (!d || !d.contains(r.commonAncestorContainer)) return ''; return sel.toString().replace(/\u00a0/g, ' ').trim(); }
-function selUpdate() { const b = $('#selbar'); if (!b) return; if (TB_EDIT) { b.classList.add('hidden'); return; } const on = S.view === 'editor' && !!selText(); b.classList.toggle('hidden', !on); }
+function selUpdate() { const b = $('#selbar'); if (!b) return; if (TB_EDIT) { b.classList.add('hidden'); return; } const on = S.view === 'editor' && !!selText(); b.classList.toggle('hidden', !on); const t = $('#tools'); if (t) t.classList.toggle('hidden', on); }
 document.addEventListener('selectionchange', () => { selTrack(); selUpdate(); });
-(() => { const b = $('#sharesel'); if (!b) return; for (const x of [b, $('#delsel'), $('#colorsel'), $('#marksel')]) { if (!x) continue; x.addEventListener('pointerdown', e => e.preventDefault()); x.addEventListener('mousedown', e => e.preventDefault()); }
+(() => { const b = $('#sharesel'); if (!b) return; for (const x of [b, $('#delsel'), $('#colorsel'), $('#marksel'), $('#selb'), $('#seli'), $('#selu')]) { if (!x) continue; x.addEventListener('pointerdown', e => e.preventDefault()); x.addEventListener('mousedown', e => e.preventDefault()); }
+  for (const [id, k] of [['#selb', 'B'], ['#seli', 'I'], ['#selu', 'U']]) { const el = $(id); if (el) el.onclick = () => runTool(k); }
   const openP = t => { const p = $('#panel'); if (!p.classList.contains('hidden') && p.dataset.t === t) { closeMenus(); return; } p.dataset.t = ''; panel(t); };
   $('#colorsel').onclick = () => openP('brush'); $('#marksel').onclick = () => openP('mark');
   $('#delsel').onclick = () => { const t = selText(); if (!t) return; if (!confirm('¿Borrar el texto seleccionado (' + t.length + ' caracteres)? Puedes deshacer con el botón de deshacer del teclado.')) return; doc().focus(); document.execCommand('delete'); onEdit(); selUpdate(); toast('Texto borrado'); };
