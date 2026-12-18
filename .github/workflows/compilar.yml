@@ -64,7 +64,26 @@ jobs:
           } > keystore.properties
 
       - name: Compilar la copia de prueba
-        run: bash ./gradlew --no-daemon :app:assembleRelease
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee build.log
+
+      # Si la compilacion falla, el registro se deja en una rama para poder
+      # leerlo desde el repositorio, sin entrar a la pagina de Actions.
+      - name: Dejar el registro de la compilacion
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f build.log ]; then
+            rm -rf "$RUNNER_TEMP/logs" && mkdir -p "$RUNNER_TEMP/logs"
+            tail -c 400000 build.log > "$RUNNER_TEMP/logs/build.log" || true
+            cd "$RUNNER_TEMP/logs"
+            git init -q -b registro-build
+            git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
+            git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Registro de la compilacion de Notas"
+            git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" registro-build || true
+          fi
 
       - name: Guardar el APK como artefacto
         uses: actions/upload-artifact@v4
