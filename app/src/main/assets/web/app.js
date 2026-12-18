@@ -1213,7 +1213,7 @@ function show(v) {
   chip();
 }
 window.addEventListener('popstate', () => { if (!KEY) return; const h = location.hash.slice(1) || 'lock'; if (h !== S.view && ['folders', 'list', 'editor'].includes(h)) { if (S.view === 'editor') flushSave(); setView(h); if (h === 'list') renderList(); if (h === 'folders') renderFolders(); } });
-window.notasBack = () => { if (document.querySelector('#fmtcard')) { document.querySelectorAll('#fmtcard').forEach(e => e.remove()); return true; } if (!$('#dialog').classList.contains('hidden')) { $('#dlgcancel').click(); return true; } if (!$('#menu').classList.contains('hidden') || !$('#panel').classList.contains('hidden')) { closeMenus(); return true; } if (S.view === 'editor') { flushSave(); show('list'); return true; } if (S.view === 'list') { show('folders'); return true; } return false; };
+window.notasBack = () => { if (document.querySelector('#fmtcard')) { document.querySelectorAll('#fmtcard').forEach(e => e.remove()); return true; } if (!$('#dialog').classList.contains('hidden')) { $('#dlgcancel').click(); return true; } if (!$('#menu').classList.contains('hidden') || !$('#panel').classList.contains('hidden')) { closeMenus(); return true; } if (S.view === 'editor' && salirDelBloque()) return true; if (S.view === 'editor') { flushSave(); show('list'); return true; } if (S.view === 'list') { show('folders'); return true; } return false; };
 const LOCKMSG = 'Usa tu contraseña de siempre. Es una sola y con ella abres tus notas en cualquier teléfono.';
 function lockApp() { try { AndroidBridge.shareClean(); } catch (e) {} flushSave(); KEY = null; AUTH = null; FK.clear(); S.docs.clear(); S.cur = null; $('#pw2').classList.add('hidden'); $('#pw2').value = ''; $('#pw').value = ''; $('#lockmsg').textContent = LOCKMSG; try { localStorage.setItem('manualLock', '1'); } catch (e) {} $('#lockerr').textContent = ''; show('lock'); bioUi(); }
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hidden'), 2500); }
@@ -2089,7 +2089,7 @@ async function openNote(id) {
   renderTags();
   const f = S.docs.get(n.folder); $('#edfolder').textContent = f ? f.name : 'Notas'; $('#eddate').textContent = new Date(n.updated).toLocaleString('es', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   const __sc=document.getElementById('edscroll'); if(__sc) __sc.scrollTop=0;
-  show('editor'); localUi(n); titleFit(); hydrateMedia();
+  show('editor'); localUi(n); titleFit(); hydrateMedia(); altoDoc(); setTimeout(altoDoc, 120);
   /* Nota nueva: el cursor va al titulo de una vez, sin temporizador. Con el temporizador el
      toque ya se habia cerrado y Android no abria el teclado: la nota quedaba sin donde escribir. */
   if (!n.html) { const tt = $('#title'); try { tt.focus({preventScroll: true}); tt.setSelectionRange(0, 0); } catch (e) { tt.focus(); } }
@@ -2580,10 +2580,82 @@ function keepCaret() {
   if (rc.bottom > bottomLimit) sc.scrollTop += rc.bottom - bottomLimit + 4; else if (rc.top < top) sc.scrollTop -= top - rc.top + 4;
 }
 document.addEventListener('selectionchange', () => { if (document.activeElement && document.activeElement.id === 'doc') requestAnimationFrame(keepCaret); });
-document.getElementById('doc').addEventListener('input', () => requestAnimationFrame(keepCaret));
+document.getElementById('doc').addEventListener('input', () => { requestAnimationFrame(keepCaret); altoDoc(); });
 document.getElementById('doc').addEventListener('focus', () => setTimeout(keepCaret, 350));
 if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(keepCaret, 80));
 window.__keepCaret = keepCaret;
+
+/* ---------- El cursor va donde se toca, tambien debajo de un bloque ----------
+   Un bloque con formato (fondo de parrafo, bloque plegable, tabla, lista) ocupa
+   su relleno y se traga el toque: el cursor se queda dentro y desde ahi no se
+   puede seguir escribiendo debajo. Aqui manda el toque: debajo de todo el texto
+   el cursor se va al final, y sobre el relleno de un bloque se pone en el texto
+   que tiene dentro. Enter al final de un bloque sale a un parrafo nuevo, y el
+   atras tambien sale. */
+const WRAPS = '.bgb,.fold,.fixedb,.tblwrap,blockquote,ul.chk,ol,ul,table';
+function wrapDe(el) { const b = el && el.closest ? el.closest(WRAPS) : null; return b && doc().contains(b) ? b : null; }
+function parrafoDespuesDe(bloque) {
+  let p = bloque.nextElementSibling;
+  if (p && p.tagName === 'P' && !p.textContent.trim() && !p.querySelector('img,table,.bgb,.fold,.fixedb,.tblwrap')) return p;
+  p = document.createElement('p'); p.innerHTML = '<br>'; bloque.after(p); return p;
+}
+function ponCursor(nodo, alFinal) {
+  const r = document.createRange(); r.selectNodeContents(nodo); r.collapse(!alFinal);
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  try { doc().focus({preventScroll: true}); } catch (e) { doc().focus(); }
+}
+function cursorAlFinal() {
+  const d = doc();
+  if (!d.children.length) { const p = document.createElement('p'); p.innerHTML = '<br>'; d.appendChild(p); }
+  let ult = d.lastElementChild;
+  if (ult.matches(WRAPS)) ult = parrafoDespuesDe(ult);
+  ponCursor(ult, true); onEdit();
+}
+function cursorEnBloque(b, y) {
+  const dentro = [...b.querySelectorAll('p,div,li,h1,h2,h3,h4,h5,h6')].filter(e => !e.closest('.bm'));
+  let mejor = b, dist = 1e9;
+  for (const e of dentro) { const r = e.getBoundingClientRect(); const dd = Math.abs((r.top + r.bottom) / 2 - y); if (dd < dist) { dist = dd; mejor = e; } }
+  const r = mejor.getBoundingClientRect();
+  ponCursor(mejor, y > (r.top + r.bottom) / 2);
+}
+/* El alto del texto llega hasta abajo: si no, el hueco de debajo es del marco y
+   el toque ahi no pone el cursor en ningun sitio. */
+function altoDoc() {
+  const d = doc(), sc = $('#edscroll'); if (!d || !sc) return;
+  const usado = d.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+  const alto = Math.max(220, sc.clientHeight - usado - 90);
+  if (Math.abs((parseFloat(d.style.minHeight) || 0) - alto) > 4) d.style.minHeight = alto + 'px';
+}
+$('#edscroll').addEventListener('pointerdown', e => {
+  const d = doc(); if (!d) return;
+  const dr = d.getBoundingClientRect();
+  const t = e.target;
+  if (t.closest && t.closest('#title,.trow,#tagrow,#localrow,#instbar')) return;
+  const b = wrapDe(t);
+  if (b && (t === b || !(t.textContent || '').trim())) { e.preventDefault(); cursorEnBloque(b, e.clientY); return; }
+  if (e.clientY > dr.bottom - 2) { e.preventDefault(); cursorAlFinal(); }
+}, true);
+doc().addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  const s = getSelection(); if (!s.rangeCount || !s.isCollapsed) return;
+  const r = s.getRangeAt(0);
+  const b = wrapDe(r.startContainer); if (!b) return;
+  const resto = document.createRange(); resto.selectNodeContents(b);
+  try { resto.setStart(r.endContainer, r.endOffset); } catch (_) { return; }
+  if (resto.toString().replace(/\u200b/g, '').trim()) return;   // queda texto: que parta el navegador
+  e.preventDefault();
+  const p = parrafoDespuesDe(b);
+  ponCursor(p, false); onEdit();
+});
+/* Salir del bloque con el atras del telefono. */
+function salirDelBloque() {
+  const s = getSelection(); if (!s || !s.rangeCount) return false;
+  const b = wrapDe(s.getRangeAt(0).startContainer); if (!b) return false;
+  const p = parrafoDespuesDe(b);
+  ponCursor(p, false); onEdit(); return true;
+}
+if (window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(altoDoc, 90));
+window.addEventListener('resize', () => setTimeout(altoDoc, 90));
 
 /* nunca permitir desplazamiento lateral de la app (focus/scrollIntoView en pantallas fuera de vista) */
 ['#app', 'html', 'body'].forEach(s => { const e = document.querySelector(s); if (e) e.addEventListener('scroll', () => { if (e.scrollLeft) e.scrollLeft = 0; }, {passive: true}); });
