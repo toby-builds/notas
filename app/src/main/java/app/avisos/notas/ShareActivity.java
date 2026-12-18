@@ -49,15 +49,17 @@ public class ShareActivity extends android.app.Activity {
 
     /* JADX INFO: renamed from: lambda$onCreate$1$app-avisos-notas-ShareActivity, reason: not valid java name */
     /* synthetic */ void m9lambda$onCreate$1$appavisosnotasShareActivity(android.content.Intent intent, java.util.ArrayList arrayList) {
-        final java.lang.String strSave;
-        final boolean zStartsWith;
+        java.lang.String texto;
+        boolean bien;
         try {
-            strSave = save(intent, arrayList);
-            zStartsWith = strSave.startsWith("Guardado");
+            texto = save(intent, arrayList);
+            bien = texto.startsWith("Guardado");
         } catch (java.lang.Throwable th) {
-            strSave = "No se pudo guardar: " + th;
-            zStartsWith = false;
+            texto = "No se pudo guardar: " + th;
+            bien = false;
         }
+        final java.lang.String strSave = texto;
+        final boolean zStartsWith = bien;
         runOnUiThread(new java.lang.Runnable() { // from class: app.avisos.notas.ShareActivity$$ExternalSyntheticLambda0
             @Override // java.lang.Runnable
             public final void run() {
@@ -177,7 +179,6 @@ public class ShareActivity extends android.app.Activity {
                 jSONObject2.put("n", nameOf(uri, i3));
                 jSONObject2.put("m", type);
                 jSONObject2.put("d", app.avisos.notas.ShareCrypto.b64(byteArrayOutputStream.toByteArray()));
-                jSONArray = jSONArray;
                 jSONArray.put(jSONObject2);
                 i4++;
                 i3++;

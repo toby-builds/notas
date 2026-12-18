@@ -598,7 +598,7 @@ public class MainActivity extends android.app.Activity {
                 delTree(file);
                 file.mkdirs();
                 org.json.JSONArray jSONArray = new org.json.JSONArray(str3);
-                java.util.ArrayList<? extends android.os.Parcelable> arrayList = new java.util.ArrayList<>();
+                java.util.ArrayList<android.os.Parcelable> arrayList = new java.util.ArrayList<>();
                 java.util.ArrayList arrayList2 = new java.util.ArrayList();
                 java.lang.StringBuilder sb = new java.lang.StringBuilder();
                 long length = 0;
