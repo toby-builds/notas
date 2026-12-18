@@ -1,3 +1,5 @@
+import java.util.Properties
+
 // Notas: envoltorio Android sobre la web que vive en assets/web.
 //
 // El envoltorio es codigo de framework puro (Activity + WebView + el puente
@@ -27,7 +29,7 @@ android {
         create("release") {
             val archivo = rootProject.file("keystore.properties")
             if (archivo.exists()) {
-                val props = java.util.Properties()
+                val props = Properties()
                 archivo.inputStream().use { props.load(it) }
                 storeFile = file(props.getProperty("storeFile"))
                 storePassword = props.getProperty("storePassword")
