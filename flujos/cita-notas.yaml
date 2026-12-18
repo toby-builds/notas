@@ -26,7 +26,7 @@ appId: com.toby.notas.prueba
 - pressKey: Enter
 - inputText: "Donde estas"
 - takeScreenshot: 02-texto
-- tapOn: "Formato"
+- tapOn: "fmt"
 - takeScreenshot: 03-panel
 - tapOn: "Cita"
 - takeScreenshot: 04-cita-creada
