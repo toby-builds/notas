@@ -1666,15 +1666,15 @@ const TOOLS = [
    el texto pasa 4.5:1 sobre el fondo de su tema y cada resaltado lleva una tinta con 4.5:1 o mas. */
 const PAL = [
   { k: 'r', n: 'Rojo',     tx: ['#d6000b', '#ff7077'], bg: ['#fbd9d6', '#4a1d1b'] },
-  { k: 'o', n: 'Naranja',  tx: ['#c25400', '#ffae70'], bg: ['#fde3c8', '#4a2c12'] },
+  { k: 'o', n: 'Naranja',  tx: ['#ff9500', '#ff9f0a'], bg: ['#ffeed6', '#291a02'] },
   { k: 'y', n: 'Amarillo', tx: ['#996b00', '#ffd470'], bg: ['#fff1b8', '#443a0c'] },
   { k: 'g', n: 'Verde',    tx: ['#00853e', '#70ffb3'], bg: ['#d5f1dc', '#173a24'] },
-  { k: 'b', n: 'Azul',     tx: ['#005dd6', '#70aeff'], bg: ['#d3e6fb', '#16314d'] },
-  { k: 'p', n: 'Rosa',     tx: ['#d6006b', '#ff70b8'], bg: ['#fbd8e8', '#4a1b33'] },
-  { k: 'v', n: 'Violeta',  tx: ['#5600d6', '#a970ff'], bg: ['#e5dbf7', '#33224f'] },
+  { k: 'b', n: 'Azul',     tx: ['#007aff', '#0a84ff'], bg: ['#d6eaff', '#021529'] },
+  { k: 'p', n: 'Rosa',     tx: ['#ff2d55', '#ff375f'], bg: ['#ffdde4', '#29090f'] },
+  { k: 'v', n: 'Morado',   tx: ['#af52de', '#bf5af2'], bg: ['#f2e3fa', '#1f0e27'] },
   { k: 'k', n: 'Gris',     tx: ['#5a5a60', '#c7c7cc'], bg: ['#e6e6ea', '#2c2c30'] },
   { k: 't', n: 'Turquesa', tx: ['#00818f', '#70f1ff'], bg: ['#cdf1f5', '#0f3f47'] },
-  { k: 'm', n: 'Menta',    tx: ['#00795a', '#66f0c8'], bg: ['#cdf3e6', '#123f34'] },
+  { k: 'm', n: 'Menta',    tx: ['#00c7be', '#63e6e2'], bg: ['#d6f6f5', '#102524'] },
   { k: 'c', n: 'Cielo',    tx: ['#0068a8', '#7cc4ff'], bg: ['#dcecfb', '#12374f'] },
   { k: 'l', n: 'Lavanda',  tx: ['#5b3fbf', '#c3aaff'], bg: ['#e8e2fb', '#2b2350'] },
   { k: 'd', n: 'Salmón',  tx: ['#b35c1e', '#ffb98a'], bg: ['#fde8d6', '#4a2a12'] },
@@ -1695,7 +1695,13 @@ const PAL = [
 const hlLast = () => { try { return localStorage.getItem('hl.last') || '#ffe680'; } catch (e) { return '#ffe680'; } };
 const isDark = () => document.documentElement.getAttribute('data-t') === 'd';
 const txPal = () => PAL.map(p => p.tx[isDark() ? 1 : 0]);
+/* La paleta que se ve al seleccionar texto es la de Notas de Apple: cinco colores,
+   en su orden (Morado, Rosa, Naranja, Menta, Azul), medidos sobre una captura suya.
+   Los demas colores siguen definidos para las notas que ya los usaban. */
+const APPLE = ['v', 'p', 'o', 'm', 'b'];
+const txPick = () => APPLE.map(k => PAL.find(p => p.k === k).tx[isDark() ? 1 : 0]);
 const hlPal = () => PAL.map(p => p.bg[isDark() ? 1 : 0]);
+const hlPick = () => APPLE.map(k => PAL.find(p => p.k === k).bg[isDark() ? 1 : 0]);
 function fgForHl(hex) { const p = PAL.find(x => x.bg[0] === hex || x.bg[1] === hex); return p ? (isDark() ? '#f5f5f7' : '#1c1c1e') : inkOn(hex); }
 function fixHlContrast() {
   doc().querySelectorAll('[style*="background"]').forEach(el => {
@@ -2288,8 +2294,8 @@ function panel(t) {
   if (t === 'H') p.innerHTML = '<div class="cap3">TÍTULO</div><div class="hs"><span data-h="H1">H1</span><span data-h="H2">H2</span><span data-h="H3">H3</span><span data-h="H4">H4</span><span data-h="H5">H5</span><span data-h="H6">H6</span><span data-h="P">Texto</span><button class="pill" id="hcopy">Copiar enlace aquí</button></div>';
   else if (t === 'emoji') p.innerHTML = '<div class="cap3">EMOJI</div><div class="emg">' + EMOJIS.map(x => `<span>${x}</span>`).join('') + '</div>';
   else if (t === 'bg') p.innerHTML = '<div class="cap3">FONDO DEL PÁRRAFO</div><div class="sw" id="swg">' + COLS.map(c => `<i data-c="${c[0]}" aria-label="${c[1]}" style="background:${c[0] === 'n' ? 'transparent' : 'var(--cd-' + c[0] + ')'};${c[0] === 'n' ? 'box-shadow:inset 0 0 0 1px var(--line)' : ''}"></i>`).join('') + '</div>';
-  else if (t === 'brush') p.innerHTML = `<div class="phead"><span class="cap3" id="capc">COLOR DE TEXTO</span><button class="pill" id="pst" data-p="fc">DESACTIVADO</button></div><div class="sw" id="swc">${txPal().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`;
-  else { const hs = hlPal(); p.innerHTML = `<div class="phead"><span class="cap3" id="caph">RESALTADOR</span><button class="pill" id="psh" data-p="hl">DESACTIVADO</button></div><div class="sw" id="swh">${hs.map(c => `<i data-c="${c}" style="background:${c};color:${fgForHl(c)};text-align:center"><span style="font-style:normal;font-weight:700;font-size:15px;line-height:32px">A</span></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`; }
+  else if (t === 'brush') p.innerHTML = `<div class="phead"><span class="cap3" id="capc">COLOR DE TEXTO</span><button class="pill" id="pst" data-p="fc">DESACTIVADO</button></div><div class="sw" id="swc">${txPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`;
+  else { const hs = hlPick(); p.innerHTML = `<div class="phead"><span class="cap3" id="caph">RESALTADOR</span><button class="pill" id="psh" data-p="hl">DESACTIVADO</button></div><div class="sw" id="swh">${hs.map(c => `<i data-c="${c}" style="background:${c};color:${fgForHl(c)};text-align:center"><span style="font-style:normal;font-weight:700;font-size:15px;line-height:32px">A</span></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`; }
   p.classList.remove('hidden'); p.onpointerdown = e => e.preventDefault(); markColors();
   p.querySelectorAll('[data-h]').forEach(x => x.onclick = () => { exec('formatBlock', x.dataset.h); closeMenus(); });
   const hc = p.querySelector('#hcopy'); if (hc) hc.onclick = () => {
