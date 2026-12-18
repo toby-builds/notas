@@ -243,7 +243,13 @@ async function restaurarSheet(n) {
   });
   bx.insertBefore(ul, bx.querySelector('.row2b'));
 }
-function instHistory(n) {
+async function instHistory(n) {
+  // Las copias viven en la base, no en la nota: si no se leen aqui, la primera
+  // vez que se abre el historial no hay versiones en memoria y el boton de
+  // volver atras no sale aunque las haya.
+  if (!(n.vers || []).length) {
+    try { const r = await DB.get('vers', n.id); n.vers = (r && r.list) || []; } catch (e) { n.vers = n.vers || []; }
+  }
   const nm = {add: 'agregó', edit: 'editó', move: 'movió', delete: 'eliminó', restore: 'restauró', undo: 'deshizo'};
   const lineas = (n.log || []).slice().reverse().map(l => fechaCorta(l.t) + ' · ' + (l.by === 'instinct' ? 'Instinct' : 'Tú') + ' ' + (nm[l.op] || l.op) + (l.que ? ' (' + l.que + ')' : ''));
   const botones = [['Cerrar']];
