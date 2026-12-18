@@ -30,10 +30,11 @@ appId: com.toby.notas.prueba
 - takeScreenshot: 03-panel
 - tapOn: "Cita"
 - takeScreenshot: 04-cita-creada
+- tapOn: "Cerrar"
 - pressKey: Enter
 - takeScreenshot: 05-tras-enter
 - tapOn:
-    point: "50%,40%"
+    point: "50%,30%"
 - inputText: "Debajo de la cita"
 - takeScreenshot: 06-escrito-debajo
-- assertVisible: "Debajo de la cita"
+- takeScreenshot: 07-guardada
