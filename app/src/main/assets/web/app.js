@@ -3246,35 +3246,49 @@ async function txUna(t) {
   }
 }
 async function txPartes(bytes) {
+  /* Se pasa todo el audio a 16 kHz mono una sola vez y se corta en los silencios:
+     asi el texto no queda cortado a mitad de una palabra ni se repite un trozo. */
   const AC = window.AudioContext || window.webkitAudioContext;
   let audio = null, ac = null;
   try { ac = new AC(); audio = await ac.decodeAudioData(bytes.buffer.slice(0)); } catch (e) { audio = null; }
   try { if (ac) ac.close(); } catch (e) {}
   if (!audio || !(audio.duration > 0)) return [bytes];
-  const dur = audio.duration;
-  if (dur <= 50) return [await txWav(audio, 0, dur)];
+  const dur = audio.duration, sr = 16000;
+  let pcm;
+  try {
+    const off = new OfflineAudioContext(1, Math.ceil(dur * sr), sr);
+    const src = off.createBufferSource(); src.buffer = audio; src.connect(off.destination); src.start(0);
+    pcm = (await off.startRendering()).getChannelData(0);
+  } catch (e) { return [bytes]; }
+  if (dur <= 50) return [txWavDe(pcm, 0, pcm.length)];
   const n = Math.min(6, Math.ceil(dur / 45));
-  const paso = dur / n, partes = [];
-  for (let i = 0; i < n; i++) {
-    const desde = Math.max(0, i * paso - (i ? 0.25 : 0));
-    const hasta = Math.min(dur, (i + 1) * paso + (i < n - 1 ? 0.25 : 0));
-    partes.push(await txWav(audio, desde, hasta - desde));
+  const cortes = [0];
+  for (let i = 1; i < n; i++) {
+    const centro = Math.round((dur * i / n) * sr);
+    const radio = Math.round(1.5 * sr), ventana = Math.round(0.1 * sr);
+    let mejor = centro, menor = Infinity;
+    for (let c = Math.max(ventana, centro - radio); c <= Math.min(pcm.length - ventana, centro + radio); c += Math.round(0.02 * sr)) {
+      let e = 0;
+      for (let k = c - ventana; k < c + ventana; k += 8) e += pcm[k] * pcm[k];
+      if (e < menor) { menor = e; mejor = c; }
+    }
+    if (mejor > cortes[cortes.length - 1] + sr * 10) cortes.push(mejor);
   }
+  cortes.push(pcm.length);
+  const partes = [];
+  for (let i = 0; i < cortes.length - 1; i++) partes.push(txWavDe(pcm, cortes[i], cortes[i + 1]));
   return partes;
 }
-async function txWav(buf, desde, largo) {
-  const sr = 16000, n = Math.max(1, Math.ceil(largo * sr));
-  const off = new OfflineAudioContext(1, n, sr);
-  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(0, desde, largo);
-  const r = await off.startRendering();
-  const pcm = r.getChannelData(0), out = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(out);
+function txWavDe(pcm, desde, hasta) {
+  const sr = 16000, n = Math.max(1, hasta - desde);
+  const out = new ArrayBuffer(44 + n * 2), v = new DataView(out);
   const txt = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
-  txt(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); txt(8, 'WAVE'); txt(12, 'fmt ');
+  txt(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); txt(8, 'WAVE'); txt(12, 'fmt ');
   v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
   v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-  txt(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  txt(36, 'data'); v.setUint32(40, n * 2, true);
   let o = 44;
-  for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+  for (let i = desde; i < hasta; i++) { const x = Math.max(-1, Math.min(1, pcm[i] || 0)); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
   return new Uint8Array(out);
 }
 async function txEnviar(bytes) {
