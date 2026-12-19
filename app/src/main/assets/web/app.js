@@ -1730,7 +1730,18 @@ function tbLoad() {
    "Formato" (Aa) y de su hoja "Mas herramientas": nada se pierde, solo deja de estar a la vista. */
 const BARKEYS = ['fmt', 'check', 'table', 'clip', 'rec'];
 const AAICON = '<span class="aa">Aa</span>';
-function tbRender() { const nm = Object.fromEntries(TOOLS); $('#tools').innerHTML = BARKEYS.map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); }
+/* La barra: lo que Toby elige en "Personalizar". Aa no se puede quitar porque es
+   la puerta a todos los formatos; si no queda nada, vuelven los cinco de siempre. */
+function tbBar() {
+  let sv = null; try { sv = JSON.parse(localStorage.getItem('notas.tbbar') || 'null'); } catch (e) {}
+  const okK = k => TOOLS.some(t => t[0] === k) || k === 'fmt';
+  let out = Array.isArray(sv) ? sv.filter(k => okK(k)) : BARKEYS.slice();
+  out = [...new Set(out)];
+  if (!out.includes('fmt')) out.unshift('fmt');
+  if (!out.length) out = BARKEYS.slice();
+  return out;
+}
+function tbRender() { const nm = Object.fromEntries(TOOLS); $('#tools').innerHTML = tbBar().map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); }
 /* Hoja generica de opciones en cuadricula: la usan el "+", la foto y el menu de barra. */
 function gridSheet(cls, titulo, opts) {
   document.querySelectorAll('.sheet2.' + cls).forEach(e => e.remove());
@@ -1875,6 +1886,12 @@ function toolsSheet() {
   w.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => {
     const k = b.dataset.k; w.remove();
     if (k === 'cfg') { tbEdit(); return; }
+    if (TB_EDIT && TB_LIST) {
+      if (!TB_LIST.includes(k)) TB_LIST.push(k);
+      const nm2 = Object.fromEntries(TOOLS);
+      document.getElementById('tools').innerHTML = TB_LIST.map(x => `<button data-k="${x}" class="tbe" aria-label="${nm2[x]}">${ICONS[x]}</button>`).join('');
+      return;
+    }
     runTool(k);
   });
   return w;
@@ -1905,7 +1922,7 @@ function tbEdit() {
   closeMenus();
   setTimeout(() => { if (TB_EDIT) document.querySelectorAll('.sheet2').forEach(e => e.remove()); }, 500);
   TB_EDIT = true; TB_TS = Date.now();
-  let L = tbLoad();
+  let L = tbBar(); TB_LIST = L;
   const tools = $('#tools'), bar = $('#toolbar'), docEl = $('#doc');
   const wasEditable = docEl.getAttribute('contenteditable');
   docEl.setAttribute('contenteditable', 'false');
@@ -1914,17 +1931,28 @@ function tbEdit() {
   const done = document.createElement('button'); done.id = 'tbdone2'; done.className = 'tbDone'; done.textContent = 'Listo';
   bar.appendChild(done);
   const nm = Object.fromEntries(TOOLS);
-  const render = () => { tools.innerHTML = L.map(k => `<button data-k="${k}" class="tbe" aria-label="${nm[k]}">${ICONS[k]}</button>`).join(''); };
-  const save = () => { try { localStorage.setItem('notas.tb', JSON.stringify(L)); } catch (e) {} };
+  const render = () => { TB_LIST = L; tools.innerHTML = L.map(k => `<button data-k="${k}" class="tbe" aria-label="${nm[k]}">${ICONS[k]}</button>`).join(''); };
+  const save = () => { try { localStorage.setItem('notas.tbbar', JSON.stringify(L)); } catch (e) {} };
   const close = () => {
     TB_EDIT = false; save();
     document.body.classList.remove('tbedit');
-    bar.classList.remove('tbedit'); done.remove();
+    bar.classList.remove('tbedit'); done.remove(); const mb = document.getElementById('tbadd'); if (mb) mb.remove(); tools.removeEventListener('click', quitar); TB_LIST = null;
     if (wasEditable === null) docEl.removeAttribute('contenteditable'); else docEl.setAttribute('contenteditable', wasEditable);
-    tbRender(); selUpdate(); TB_TS = Date.now(); toast('Orden guardado');
+    tbRender(); selUpdate(); TB_TS = Date.now(); toast('Barra guardada');
   };
-  render();
-  toast('Mantén pulsado un icono y arrástralo. Están todas: el orden es tuyo.');
+  /* Un "+" al lado de Listo abre la hoja de siempre; ahi, tocando una, entra en la barra. */
+  const mas = document.createElement('button'); mas.id = 'tbadd'; mas.className = 'tbDone'; mas.textContent = '+';
+  mas.setAttribute('aria-label', 'Agregar un boton a la barra');
+  bar.appendChild(mas);
+  mas.onclick = () => toolsSheet();
+  /* Toque corto en un icono de la barra: lo saca (menos Aa, que es la puerta a todo). */
+  const quitar = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const k = b.dataset.k; if (!k || k === 'fmt') return;
+    L = L.filter(x => x !== k); render();
+  };
+  tools.addEventListener('click', quitar);
+  toast('Arrastra para ordenar. Toca uno para quitarlo; con el + agregas otro.');
   let hold = null, drag = null, x0 = 0;
   const btns = () => [...tools.children];
   const tm = e => { if (drag) e.preventDefault(); };
@@ -1957,7 +1985,7 @@ function tbEdit() {
   done.onclick = close;
 }
 
-let SEL_PANEL = null, SEL_LAST = null, SEL_LAST_T = 0, TB_EDIT = false;
+let SEL_PANEL = null, SEL_LAST = null, SEL_LAST_T = 0, TB_EDIT = false, TB_LIST = null;
 function closeMenus() { SEL_PANEL = null; $('#panel').classList.add('hidden'); $('#menu').classList.add('hidden'); }
 const doc = () => $('#doc');
 function exec(c, v) {
