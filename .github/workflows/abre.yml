@@ -1,0 +1,67 @@
+name: Abre y no se cierra
+
+# Comprobacion minima de la copia de prueba: se instala, se abre y a los 25
+# segundos la app sigue viva (no se cerro sola). Deja una captura de la pantalla
+# y el trozo de registro con el arranque, en la rama abre.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  abre:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Codigo
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: APK de la copia de prueba
+        uses: actions/checkout@v5
+        with:
+          ref: apk-prueba
+          path: apkrama
+          persist-credentials: false
+
+      - name: Emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -x
+            mkdir -p abre
+            adb install apkrama/notas-prueba.apk
+            adb logcat -c || true
+            adb shell am start -n com.toby.notas.prueba/app.avisos.notas.MainActivity
+            sleep 25
+            adb shell pidof com.toby.notas.prueba > abre/proceso.txt || true
+            adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' > abre/actividad.txt || true
+            adb exec-out screencap -p > abre/01-abierta.png || true
+            adb logcat -d > abre/logcat.txt || true
+            grep -E 'FATAL|AndroidRuntime|Force finishing|ANR in' abre/logcat.txt > abre/errores.txt || true
+            cat abre/proceso.txt abre/actividad.txt abre/errores.txt || true
+
+      - name: Dejar el resultado en la rama abre
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/rama" && mkdir -p "$RUNNER_TEMP/rama"
+          cp abre/* "$RUNNER_TEMP/rama/" 2>/dev/null || true
+          printf 'Prueba de "abre y no se cierra", corrida %s.\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/rama/LEEME.txt"
+          cd "$RUNNER_TEMP/rama"
+          git init -q -b abre
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Abre y no se cierra"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" abre
