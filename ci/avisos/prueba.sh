@@ -32,3 +32,4 @@ sleep 2
 cap 02-barra-de-avisos
 adb shell dumpsys notification --noredact 2>/dev/null | grep -i -A2 'com.toby.notas.prueba' | head -30 >> "$EV/registro.txt" || true
 anota "fin"
+# reintento: la primera corrida no arranco el emulador
