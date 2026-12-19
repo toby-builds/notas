@@ -15,6 +15,8 @@ on:
       - "ci/**"
       - "**.md"
       - ".github/workflows/cita.yml"
+      - ".github/workflows/abre.yml"
+      - ".github/workflows/transcripcion.yml"
   workflow_dispatch:
 
 permissions:
