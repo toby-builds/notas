@@ -10,6 +10,9 @@ adb wait-for-device
 adb shell settings put global window_animation_scale 0 > /dev/null 2>&1
 adb shell settings put global transition_animation_scale 0 > /dev/null 2>&1
 adb shell settings put global animator_duration_scale 0 > /dev/null 2>&1
+# El emulador a veces saca el aviso "Pixel Launcher isn't responding" encima de la app
+# y Maestro no ve la pantalla. Se apagan los avisos de error del sistema.
+adb shell settings put global hide_error_dialogs 1 > /dev/null 2>&1
 if ! adb install -r apk/notas-emulador.apk; then anota "no se pudo instalar"; exit 1; fi
 adb logcat -c > /dev/null 2>&1 || true
 if ( cd "$EV" && timeout 420 maestro test ../flujos/barra-notas.yaml ) > "$EV/maestro.log" 2>&1; then
