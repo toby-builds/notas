@@ -1,1 +1,1 @@
-window.NOTAS_CONFIG = window.NOTAS_CONFIG || {"server": "https://notas-sync-prueba.cesarronier.workers.dev", "setup": "BvnMAGOnZBxnfi7jGXXrL1ZMTm-0cwBr", "tx": {"url": "https://notas-transcripcion-prueba.avisos-prueba-zs2gdg.workers.dev/transcribir", "token": "pBHXUD7WYa9LR9U8mEy-CkkIjvGDXVJD"}};
+window.NOTAS_CONFIG = window.NOTAS_CONFIG || {"server": "https://notas-sync-prueba.cesarronier.workers.dev", "setup": "BvnMAGOnZBxnfi7jGXXrL1ZMTm-0cwBr", "tx": {"url": "https://notas-transcripcion.cesarronier.workers.dev/transcribir"}};

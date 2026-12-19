@@ -3293,7 +3293,9 @@ function txWavDe(pcm, desde, hasta) {
 }
 async function txEnviar(bytes) {
   const cfg = TXCFG();
-  const r = await fetch(cfg.url, {method: 'POST', headers: {'content-type': 'audio/wav', 'x-token': cfg.token}, body: bytes});
+  /* El permiso va con el mismo token que la app usa contra su servidor: el worker
+     de transcripcion se lo pregunta al servidor de notas antes de transcribir. */
+  const r = await fetch(cfg.url, {method: 'POST', headers: {'content-type': 'audio/wav', authorization: 'Bearer ' + AUTH}, body: bytes});
   let j = {}; try { j = await r.json(); } catch (e) {}
   if (!r.ok) { const err = new Error(j.error || ('http ' + r.status)); err.cuota = !!j.cuota || r.status === 429; throw err; }
   return j;
