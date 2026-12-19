@@ -3,7 +3,7 @@
 set -uo pipefail
 APP="${APP_ID:-com.toby.notas.prueba}"
 EV="${EVIDENCIA:-evidencia}"
-ESPERA="${ESPERA:-360}"
+ESPERA="${ESPERA:-300}"
 mkdir -p "$EV"
 anota() { echo "$*" | tee -a "$EV/registro.txt"; }
 cap() { adb exec-out screencap -p > "$EV/$1.png" 2>/dev/null; anota "captura $1 ($(stat -c%s "$EV/$1.png" 2>/dev/null || echo 0) bytes)"; }
@@ -15,8 +15,14 @@ if ! adb install -r apk/notas-emulador.apk; then anota "no se pudo instalar"; ex
 adb shell pm grant "$APP" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb logcat -c > /dev/null 2>&1 || true
 adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
-sleep 25
-anota "identificador: $(adb logcat -d -s NotasAvisos:* 2>/dev/null | grep -c 'token guardado')"
+# Esperar de verdad a que Firebase de el identificador (hasta 2 minutos).
+LISTO=0
+for i in $(seq 1 24); do
+  sleep 5
+  if adb logcat -d -s NotasAvisos:* 2>/dev/null | grep -q 'token guardado'; then LISTO=1; break; fi
+done
+anota "identificador tras $((i*5))s: $LISTO ($(adb logcat -d -s NotasAvisos:* 2>/dev/null | grep -c 'token guardado') lineas)"
+adb logcat -d -s NotasAvisos:* FirebaseApp:* > "$EV/arranque.log" 2>&1 || true
 cap 01-abierta
 adb shell am force-stop "$APP"
 sleep 3
