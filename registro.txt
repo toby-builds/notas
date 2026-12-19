@@ -1,0 +1,26 @@
+workspace: /home/runner/work/notas/notas
+hora: Sat Dec 19 00:28:29 UTC 2026
+rama: refs/heads/main  commit: 298a5c50231d20b6287476057cc4f82e07d0e46b
+total 11988
+-rw-r--r-- 1 runner runner 12273073 Dec 19 00:28 notas-emulador.apk
+arranca Sat Dec 19 00:30:04 UTC 2026
+servicios de Google: 2
+identificador tras 120s: 0 (0 lineas)
+captura 01-abierta (115975 bytes)
+app cerrada: 
+esperando el aviso 300 segundos (mandarlo ahora al tema notas) Sat Dec 19 00:32:17 UTC 2026
+--- registro tras la espera ---
+captura 02-barra-de-avisos (111792 bytes)
+      AppSettings: com.toby.notas.prueba (10192) importance=DEFAULT userSet=false
+      AppSettings: com.google.android.apps.wallpaper.nexus (10143) importance=NONE userSet=false
+      AppSettings: com.google.android.overlay.pixelconfigcommon (10014)
+fin
+tras el emulador: 01-abierta.png 02-barra-de-avisos.png arranque.log avisos.log registro.txt 
+total 244
+drwxr-xr-x  2 runner runner   4096 Dec 19 00:37 .
+drwxr-xr-x 12 runner runner   4096 Dec 19 00:28 ..
+-rw-r--r--  1 runner runner 115975 Dec 19 00:32 01-abierta.png
+-rw-r--r--  1 runner runner 111792 Dec 19 00:37 02-barra-de-avisos.png
+-rw-r--r--  1 runner runner    252 Dec 19 00:32 arranque.log
+-rw-r--r--  1 runner runner      0 Dec 19 00:37 avisos.log
+-rw-r--r--  1 runner runner    889 Dec 19 00:37 registro.txt

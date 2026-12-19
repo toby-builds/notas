@@ -1,0 +1,10 @@
+== lo que hay en la evidencia ==
+total 248
+drwxr-xr-x 2 runner runner   4096 Dec 19 00:37 .
+drwxr-xr-x 7 runner runner   4096 Dec 19 00:37 ..
+-rw-r--r-- 1 runner runner     33 Dec 19 00:37 00-contenido.txt
+-rw-r--r-- 1 runner runner 115975 Dec 19 00:37 01-abierta.png
+-rw-r--r-- 1 runner runner 111792 Dec 19 00:37 02-barra-de-avisos.png
+-rw-r--r-- 1 runner runner    252 Dec 19 00:37 arranque.log
+-rw-r--r-- 1 runner runner      0 Dec 19 00:37 avisos.log
+-rw-r--r-- 1 runner runner   1315 Dec 19 00:37 registro.txt
