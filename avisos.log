@@ -1,0 +1,9 @@
+--------- beginning of main
+12-19 00:07:09.983  5007  5007 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+12-19 00:07:09.985  5007  5007 I FirebaseInitProvider: FirebaseApp initialization successful
+12-19 00:07:13.184  5007  5007 I NotasAvisos: token guardado (142 caracteres)
+12-19 00:07:13.272  5007  5176 I NotasAvisos: token guardado (142 caracteres)
+12-19 00:07:19.060  4511  4612 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+12-19 00:08:42.614  6397  6397 I FirebaseApp: Device unlocked: initializing all Firebase APIs for app [DEFAULT]
+12-19 00:08:42.614  6397  6397 I FirebaseInitProvider: FirebaseApp initialization successful
+12-19 00:08:42.930  6397  6397 I NotasAvisos: token guardado (142 caracteres)

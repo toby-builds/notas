@@ -1,0 +1,11 @@
+== lo que hay en la evidencia ==
+total 1888
+drwxr-xr-x 2 runner runner    4096 Dec 19 00:08 .
+drwxr-xr-x 7 runner runner    4096 Dec 19 00:08 ..
+-rw-r--r-- 1 runner runner 1304696 Dec 19 00:08 00-antes.png
+-rw-r--r-- 1 runner runner      33 Dec 19 00:08 00-contenido.txt
+-rw-r--r-- 1 runner runner  103662 Dec 19 00:08 99-final.png
+-rw-r--r-- 1 runner runner     784 Dec 19 00:08 avisos.log
+-rw-r--r-- 1 runner runner     803 Dec 19 00:08 maestro.log
+-rw-r--r-- 1 runner runner    3098 Dec 19 00:08 registro.txt
+-rw-r--r-- 1 runner runner  491752 Dec 19 00:08 step-004-assertCondition-Contraseña.png
