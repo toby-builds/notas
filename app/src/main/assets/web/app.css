@@ -222,7 +222,7 @@ html,body{touch-action:pan-y;overscroll-behavior:none;width:100%;position:relati
 #toolbar.tbedit #tools{gap:4px}
 #tools .tbe.off{opacity:.3}
 #tools .tbe.drag{background:var(--card);border-radius:12px;box-shadow:0 6px 16px rgba(0,0,0,.28);transform:scale(1.1);z-index:3}
-body.tbedit .sheet2{display:none!important}
+body.tbedit .sheet2:not(.editok){display:none!important}
 body.tbedit #panel{display:none!important}
 .tbDone{flex:none;height:40px;padding:0 14px;border-radius:12px;background:var(--a);color:#1c1c1e;font-weight:700;font-size:15px;border:0}
 #morebtn{flex:none;width:44px;height:44px;border-radius:12px;color:var(--a);background:var(--field);display:flex;align-items:center;justify-content:center}

@@ -1,0 +1,41 @@
+# La barra de botones, en el emulador: entrar a personalizar, agregar una
+# herramienta con el "+", cerrar y comprobar que quedo en la barra.
+appId: com.toby.notas.prueba
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Contraseña"
+    timeout: 90000
+- tapOn: "Contraseña"
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- extendedWaitUntil:
+    visible: "Repite la contraseña"
+    timeout: 30000
+- tapOn: "Repite la contraseña"
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- extendedWaitUntil:
+    visible: "Carpetas"
+    timeout: 60000
+- tapOn: "Nueva nota"
+- inputText: "Prueba de la barra"
+- pressKey: Enter
+- inputText: "Una linea"
+- takeScreenshot: 01-barra-normal
+- tapOn: "Opciones de la nota"
+- tapOn: "Personalizar barra de formato"
+- takeScreenshot: 02-editando
+- tapOn: "Agregar un boton a la barra"
+- takeScreenshot: 03-hoja
+- tapOn: "Insertar la fecha"
+- takeScreenshot: 04-agregada
+- tapOn:
+    point: "50%,12%"
+- takeScreenshot: 05-hoja-cerrada
+- tapOn:
+    text: "Listo"
+    index: 0
+- takeScreenshot: 06-barra-final
+- assertVisible: "Insertar la fecha"

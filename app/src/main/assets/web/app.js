@@ -1876,23 +1876,35 @@ function toolsSheet() {
   closeMenus();
   const nm = Object.fromEntries(TOOLS);
   const ks = tbLoad();
-  const w = document.createElement('div'); w.className = 'sheet2 tools2';
-  w.innerHTML = '<div class="box2"><p class="t2">Todas las herramientas</p><div class="tg">' +
-    ks.map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}"><span class="ti">${ICONS[k]}</span><span class="tn">${esc(nm[k] || k)}</span></button>`).join('') +
-    '</div><div class="row2b"><button class="link" id="tclose">Cerrar</button></div></div>';
+  /* Esta hoja se abre de dos maneras: desde el "+" del modo personalizar (para
+     meter herramientas en la barra) o desde el panel de formato (para usar una
+     herramienta ya). Si venimos del "+", EDITANDO_BARRA esta encendido. */
+  const enBarra = () => !!(TB_EDIT || EDITANDO_BARRA);
+  const w = document.createElement('div');
+  w.className = 'sheet2 tools2' + (enBarra() ? ' editok' : '');
+  const dentro = new Set(tbBar());
+  w.innerHTML = '<div class="box2"><p class="t2">' + (enBarra() ? 'Agregar a la barra' : 'Todas las herramientas') + '</p><div class="tg">' +
+    ks.map(k => `<button data-k="${k}"${enBarra() && dentro.has(k) ? ' class="on"' : ''} aria-label="${esc(nm[k] || k)}"><span class="ti">${ICONS[k]}</span><span class="tn">${esc(nm[k] || k)}</span></button>`).join('') +
+    '</div><div class="row2b"><button class="link" id="tclose">' + (enBarra() ? 'Listo' : 'Cerrar') + '</button></div></div>';
   document.body.appendChild(w);
-  w.querySelector('#tclose').onclick = () => w.remove();
-  w.onclick = e => { if (e.target === w) w.remove(); };
+  w.querySelector('#tclose').onclick = () => { w.remove(); EDITANDO_BARRA = false; };
+  w.onclick = e => { if (e.target === w) { w.remove(); EDITANDO_BARRA = false; } };
   w.querySelectorAll('button[data-k]').forEach(b => b.onclick = () => {
-    const k = b.dataset.k; w.remove();
-    if (k === 'cfg') { tbEdit(); return; }
-    if (TB_EDIT && TB_LIST) {
-      if (!TB_LIST.includes(k)) TB_LIST.push(k);
-      const nm2 = Object.fromEntries(TOOLS);
-      document.getElementById('tools').innerHTML = TB_LIST.map(x => `<button data-k="${x}" class="tbe" aria-label="${nm2[x]}">${ICONS[x]}</button>`).join('');
+    const k = b.dataset.k;
+    if (k === 'cfg') { w.remove(); tbEdit(); return; }
+    if (enBarra()) {
+      /* Se queda la hoja abierta para poder meter varias seguidas. */
+      const l = tbBar();
+      const i = l.indexOf(k);
+      if (i >= 0 && k !== 'fmt') l.splice(i, 1); else if (i < 0) l.push(k);
+      try { localStorage.setItem('notas.tbbar', JSON.stringify(l)); } catch (e) {}
+      if (TB_LIST) { TB_LIST.length = 0; l.forEach(x => TB_LIST.push(x)); }
+      tbRender();
+      if (TB_EDIT) { const nm2 = Object.fromEntries(TOOLS); document.getElementById('tools').innerHTML = l.map(x => `<button data-k="${x}" class="tbe" aria-label="${esc(nm2[x] || x)}">${ICONS[x]}</button>`).join(''); }
+      b.classList.toggle('on', l.includes(k));
       return;
     }
-    runTool(k);
+    w.remove(); runTool(k);
   });
   return w;
 }
@@ -1944,7 +1956,7 @@ function tbEdit() {
   const mas = document.createElement('button'); mas.id = 'tbadd'; mas.className = 'tbDone'; mas.textContent = '+';
   mas.setAttribute('aria-label', 'Agregar un boton a la barra');
   bar.appendChild(mas);
-  mas.onclick = () => toolsSheet();
+  mas.onclick = () => { EDITANDO_BARRA = true; toolsSheet(); };
   /* Toque corto en un icono de la barra: lo saca (menos Aa, que es la puerta a todo). */
   const quitar = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -1985,7 +1997,7 @@ function tbEdit() {
   done.onclick = close;
 }
 
-let SEL_PANEL = null, SEL_LAST = null, SEL_LAST_T = 0, TB_EDIT = false, TB_LIST = null;
+let SEL_PANEL = null, SEL_LAST = null, SEL_LAST_T = 0, TB_EDIT = false, TB_LIST = null, EDITANDO_BARRA = false;
 function closeMenus() { SEL_PANEL = null; $('#panel').classList.add('hidden'); $('#menu').classList.add('hidden'); }
 const doc = () => $('#doc');
 function exec(c, v) {
