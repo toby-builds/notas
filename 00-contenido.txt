@@ -1,0 +1,14 @@
+== lo que hay en la evidencia ==
+total 660
+drwxr-xr-x 2 runner runner   4096 Dec 19 01:23 .
+drwxr-xr-x 7 runner runner   4096 Dec 19 01:23 ..
+-rw-r--r-- 1 runner runner     33 Dec 19 01:23 00-contenido.txt
+-rw-r--r-- 1 runner runner 117255 Dec 19 01:23 01-editando.png
+-rw-r--r-- 1 runner runner 118701 Dec 19 01:23 02-quitada.png
+-rw-r--r-- 1 runner runner 130077 Dec 19 01:23 03-paleta.png
+-rw-r--r-- 1 runner runner 130184 Dec 19 01:23 04-agregada.png
+-rw-r--r-- 1 runner runner  51648 Dec 19 01:23 05-hoja-cerrada.png
+-rw-r--r-- 1 runner runner  51817 Dec 19 01:23 06-final.png
+-rw-r--r-- 1 runner runner  49035 Dec 19 01:23 99-final.png
+-rw-r--r-- 1 runner runner   1350 Dec 19 01:23 maestro.log
+-rw-r--r-- 1 runner runner   2649 Dec 19 01:23 registro.txt

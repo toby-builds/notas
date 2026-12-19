@@ -1,0 +1,54 @@
+workspace: /home/runner/work/notas/notas
+hora: Sat Dec 19 01:20:50 UTC 2026
+rama: refs/heads/main  commit: 2f484ba1486c6a5d83947c6c62c8dceb28baa1c3
+total 11988
+-rw-r--r-- 1 runner runner 12273577 Dec 19 01:20 notas-emulador.apk
+arranca Sat Dec 19 01:22:21 UTC 2026
+FLUJO OK: la herramienta entro en la barra
+Anonymous analytics enabled. To opt out, set MAESTRO_CLI_NO_ANALYTICS environment variable to any value before running Maestro.
+
+Running on test
+ > Flow barra-notas
+Launch app "com.toby.notas.prueba" with clear state... COMPLETED
+Assert that "Contraseña" is visible... COMPLETED
+Tap on "Contraseña"... COMPLETED
+Input text ClavePrueba2026... COMPLETED
+Tap on "Desbloquear"... COMPLETED
+Assert that "Repite la contraseña" is visible... COMPLETED
+Tap on "Repite la contraseña"... COMPLETED
+Input text ClavePrueba2026... COMPLETED
+Tap on "Desbloquear"... COMPLETED
+Assert that "Carpetas" is visible... COMPLETED
+Tap on "Ajustes"... COMPLETED
+Tap on "Personalizar barra de formato"... COMPLETED
+Tap on "Nueva nota"... COMPLETED
+Assert that "Listo" is visible... COMPLETED
+Take screenshot 01-editando... COMPLETED
+Tap on "Lista de comprobación"... COMPLETED
+Take screenshot 02-quitada... COMPLETED
+Tap on "Agregar un boton a la barra"... COMPLETED
+Assert that "Agregar a la barra" is visible... COMPLETED
+Take screenshot 03-paleta... COMPLETED
+Tap on "Lista de comprobación"... COMPLETED
+Take screenshot 04-agregada... COMPLETED
+Tap on "Listo", Index: 0... COMPLETED
+Take screenshot 05-hoja-cerrada... COMPLETED
+Tap on "Listo", Index: 0... COMPLETED
+Take screenshot 06-final... COMPLETED
+Assert that "Lista de comprobación" is visible... COMPLETED
+captura 99-final
+contenido: 01-editando.png 02-quitada.png 03-paleta.png 04-agregada.png 05-hoja-cerrada.png 06-final.png 99-final.png maestro.log registro.txt 
+fin
+tras el emulador: 01-editando.png 02-quitada.png 03-paleta.png 04-agregada.png 05-hoja-cerrada.png 06-final.png 99-final.png maestro.log registro.txt 
+total 656
+drwxr-xr-x  2 runner runner   4096 Dec 19 01:23 .
+drwxr-xr-x 12 runner runner   4096 Dec 19 01:20 ..
+-rw-r--r--  1 runner runner 117255 Dec 19 01:23 01-editando.png
+-rw-r--r--  1 runner runner 118701 Dec 19 01:23 02-quitada.png
+-rw-r--r--  1 runner runner 130077 Dec 19 01:23 03-paleta.png
+-rw-r--r--  1 runner runner 130184 Dec 19 01:23 04-agregada.png
+-rw-r--r--  1 runner runner  51648 Dec 19 01:23 05-hoja-cerrada.png
+-rw-r--r--  1 runner runner  51817 Dec 19 01:23 06-final.png
+-rw-r--r--  1 runner runner  49035 Dec 19 01:23 99-final.png
+-rw-r--r--  1 runner runner   1350 Dec 19 01:23 maestro.log
+-rw-r--r--  1 runner runner   1974 Dec 19 01:23 registro.txt
