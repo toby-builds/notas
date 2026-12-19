@@ -333,6 +333,36 @@ public class MainActivity extends android.app.Activity {
             decorView.setSystemUiVisibility(systemUiVisibility);
         }
 
+        /* Solo para la copia de prueba: entrega el audio que se dejo en la carpeta de
+           la app, para poder probar la transcripcion en el emulador, que no tiene
+           microfono. En la app de verdad este metodo no devuelve nada. */
+        @android.webkit.JavascriptInterface
+        public java.lang.String audioPrueba() {
+            try {
+                if (!app.avisos.notas.MainActivity.this.getPackageName().endsWith(".prueba")) {
+                    return "";
+                }
+                java.io.File f = new java.io.File(app.avisos.notas.MainActivity.this.getExternalFilesDir(null), "nota-prueba");
+                if (!f.exists() || f.length() <= 0 || f.length() > 26214400) {
+                    return "";
+                }
+                byte[] b = new byte[(int) f.length()];
+                java.io.FileInputStream in = new java.io.FileInputStream(f);
+                int o = 0;
+                while (o < b.length) {
+                    int r = in.read(b, o, b.length - o);
+                    if (r < 0) {
+                        break;
+                    }
+                    o += r;
+                }
+                in.close();
+                return android.util.Base64.encodeToString(b, 0);
+            } catch (java.lang.Throwable th) {
+                return "";
+            }
+        }
+
         @android.webkit.JavascriptInterface
         public java.lang.String linkMeta(java.lang.String str) {
             return app.avisos.notas.LinkKit.meta(str);

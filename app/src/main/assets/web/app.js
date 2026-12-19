@@ -391,7 +391,7 @@ async function pull() {
 window.addEventListener('online', () => { pullNeeded = true; kick(); setTimeout(ping, 800); });
 window.addEventListener('offline', chip);
 let lastNet = null;
-window.netChanged = () => { const o = isOnline(); chip(); if (o && lastNet === false) { pullNeeded = true; kick(); setTimeout(ping, 300); } lastNet = o; };
+window.netChanged = () => { const o = isOnline(); chip(); if (o && lastNet === false) { pullNeeded = true; kick(); setTimeout(ping, 300); setTimeout(txKick, 600); } lastNet = o; };
 setInterval(() => { if (window.netChanged) window.netChanged(); }, 2000);
 
 /* ---------- Desbloqueo ---------- */
@@ -455,7 +455,7 @@ async function unlock(pwo) {
     if (![...S.docs.values()].some(d => d.type === 'note' && !d.deleted)) { try { await sembrarDemo(); } catch (e) { console.warn('demo', e); } }
     if (CFG.server && isOnline() && meta && !newRK) { try { newRK = await ensureServerAccount(pw, meta); } catch (e) {} }
     localStorage.removeItem('manualLock'); if (remOk() && !remOn() && !localStorage.getItem('remNo')) { try { AndroidBridge.remSave(pw); } catch (e) {} }
-    renderFolders(); kick(); processInbox();
+    renderFolders(); kick(); processInbox(); setTimeout(txKick, 1200); setTimeout(txImportarPrueba, 2200);
     if (newRK) { try { localStorage.setItem('recPend', b64(await encBytes(te.encode(newRK)))); } catch (e) {} await showRecKey(newRK); }
     else { const rp = localStorage.getItem('recPend'); if (rp) { try { await showRecKey(td.decode(await decBytes(unb64(rp)))); } catch (e) {} } else { const m1 = await DB.get('meta', 'main'); if (CFG.server && m1 && !m1.rec) { try { await createRecovery(pw, true); } catch (e) {} } } }
     if (!viaBio) offerBio(pw);
@@ -982,6 +982,9 @@ async function filesHtml(files) {
       try { const {blob} = await shrinkImage(new File([bytes], name, {type: mime})); u8 = new Uint8Array(await blob.arrayBuffer()); size = u8.length; } catch (e) {}
       await saveBlob(id, u8, u8 === bytes ? mime : 'image/jpeg', name);
       h += `<div class="imgb" data-blob="${id}" data-name="${esc(name)}" data-size="${size}"><div class="cap2">${esc(name)} · ${dlSize(size)}</div></div>`;
+    } else if (/^audio\//.test(mime)) {
+      await saveBlob(id, bytes, mime, name);
+      h += `<div class="audio" data-blob="${id}" data-name="${esc(name)}" data-size="${bytes.length}" data-dur="0" data-tx="pend"></div>`;
     } else {
       await saveBlob(id, bytes, mime, name);
       h += `<div class="filec" data-blob="${id}" data-name="${esc(name)}" data-size="${bytes.length}" data-mime="${esc(mime)}"><i></i><b>${esc(name)}</b><small>${dlSize(bytes.length)}</small></div>`;
@@ -2168,7 +2171,7 @@ function clean(node) {
     if (ch.classList.contains('bm')) { ch.remove(); return; }
     clean(ch);
     if (!OKTAGS.has(ch.tagName)) { ch.replaceWith(...ch.childNodes); return; }
-    const keep = {class: 1, 'data-c': 1, 'data-open': 1, 'data-blob': 1, 'data-dur': 1, 'data-name': 1, 'data-size': 1, 'data-mime': 1, 'data-bid': 1, 'data-ocr': 1, 'data-cam': 1, 'data-url': 1, 'data-got': 1, href: 1, style: 1, color: 1};
+    const keep = {class: 1, 'data-c': 1, 'data-open': 1, 'data-blob': 1, 'data-dur': 1, 'data-name': 1, 'data-size': 1, 'data-mime': 1, 'data-bid': 1, 'data-ocr': 1, 'data-cam': 1, 'data-url': 1, 'data-got': 1, 'data-tx': 1, 'data-txfor': 1, 'data-txts': 1, 'data-txt': 1, 'data-prueba': 1, href: 1, style: 1, color: 1};
     const esMini = ch.tagName === 'IMG' && (ch.classList.contains('th') || ch.classList.contains('ic'));
     [...ch.attributes].forEach(a => { if (!keep[a.name] && !(a.name === 'src' && esMini)) ch.removeAttribute(a.name); });
     if (ch.tagName === 'A') { const h = ch.getAttribute('href') || ''; if (!/^(https?:|mailto:)/i.test(h)) ch.removeAttribute('href'); }
@@ -2529,6 +2532,7 @@ $('#fileany').onchange = async e => {
 async function hydrateMedia() {
   for (const d of doc().querySelectorAll('.imgb[data-blob]')) { if (d.querySelector('img')) continue; const b = await loadBlob(d.dataset.blob); const im = document.createElement('img'); if (b) im.src = URL.createObjectURL(new Blob([b.bytes], {type: b.mime})); else im.alt = 'Imagen aún no descargada (sin internet)'; d.prepend(im); }
   for (const a of doc().querySelectorAll('.audio[data-blob]')) { if (!a.querySelector('.play')) a.innerHTML = `<span class="play"></span><span class="bars"></span><span class="dur">${fmtT(+a.dataset.dur || 0)}</span>`; a.contentEditable = 'false'; }
+  for (const a of doc().querySelectorAll('.audio[data-blob]')) { if (+a.dataset.dur > 0) continue; const bb = await loadBlob(a.dataset.blob); if (!bb) continue; try { const au = new Audio(); au.preload = 'metadata'; au.src = URL.createObjectURL(new Blob([bb.bytes], {type: bb.mime})); await new Promise(r => { au.onloadedmetadata = r; au.onerror = r; setTimeout(r, 2500); }); if (au.duration && isFinite(au.duration) && au.duration > 0) { a.dataset.dur = au.duration.toFixed(1); const dd = a.querySelector('.dur'); if (dd) dd.textContent = fmtT(au.duration); onEdit(); } } catch (e) {} }
   for (const a of doc().querySelectorAll('.audio[data-blob]')) paintAttName(a);
   for (const el of doc().querySelectorAll('.imgb[data-name],.filec[data-name]')) paintAttName(el);
   for (const el of doc().querySelectorAll('.lnkc')) { if (el.dataset.got !== '1' && (!el.querySelector('img.th') || !(el.dataset.name || '').trim() || el.dataset.name === linkHost(el.dataset.url || ''))) { if (fillCard(el)) onEdit(); } }
@@ -2564,7 +2568,10 @@ $('#recstop').onclick = async () => {
   const done = new Promise(res => r.mr.onstop = res); r.mr.stop(); await done; r.stream.getTracks().forEach(t => t.stop()); r.ac.close(); $('#recsheet').classList.add('hidden');
   const blob = new Blob(r.chunks, {type: r.mt}); const dur = (Date.now() - r.t0) / 1000; const id = uid();
   await saveBlob(id, new Uint8Array(await blob.arrayBuffer()), r.mt.split(';')[0], 'nota-de-voz');
-  const d = document.createElement('div'); d.className = 'audio'; d.dataset.blob = id; d.dataset.dur = dur.toFixed(1); insertBlock(d); hydrateMedia(); window.__lastAudio = {id, size: blob.size, dur}; toast('Audio guardado y cifrado');
+  const d = document.createElement('div'); d.className = 'audio'; d.dataset.blob = id; d.dataset.dur = dur.toFixed(1); insertBlock(d); hydrateMedia(); window.__lastAudio = {id, size: blob.size, dur};
+  /* La nota ya esta guardada: el texto de la transcripcion llega despues, sin bloquear nada. */
+  d.dataset.tx = isLocalDoc(S.cur) ? 'local' : 'pend';
+  await flushSave(); toast(isLocalDoc(S.cur) ? 'Audio guardado y cifrado (carpeta local: no se transcribe)' : 'Audio guardado y cifrado'); txKick();
 };
 /* ---------- Tema ---------- */
 const nativeDark = () => { try { if (window.AndroidBridge && AndroidBridge.isDark) return !!AndroidBridge.isDark(); } catch (e) {} return matchMedia('(prefers-color-scheme: dark)').matches; };
@@ -3140,3 +3147,159 @@ if ($('#localsw')) $('#localsw').onclick = async () => {
   await flushSave();
   await toggleNoteLocal(n);
 };
+
+/* ---------- Transcripcion de las notas de voz (Whisper en el servidor) ----------
+   El audio se guarda y se cifra como siempre; la transcripcion va aparte, en
+   segundo plano, para que la nota se pueda usar desde el primer segundo.
+   El audio se parte en trozos que van en paralelo: el texto empieza a salir con
+   el primer trozo y se va completando solo. Carpetas locales (las que no suben):
+   el audio no sale del telefono y la nota se queda sin texto. Sin internet la
+   transcripcion espera y sale cuando el telefono avisa que hay conexion; no se
+   revisa la red en bucle. */
+const TXCFG = () => (window.NOTAS_CONFIG && NOTAS_CONFIG.tx) || null;
+let txCorriendo = false, txAvisoCuota = false;
+
+function txTexto(w, el, texto, pendiente) {
+  let tx = w.querySelector('.tx[data-txfor="' + el.dataset.blob + '"]');
+  if (!tx && texto) { tx = document.createElement('div'); tx.className = 'tx'; tx.setAttribute('data-txfor', el.dataset.blob); el.after(tx); }
+  if (!tx) return;
+  tx.textContent = texto;
+  tx.classList.toggle('pend', !!pendiente);
+  if (!texto) tx.remove();
+}
+function txUnir(a, b) {
+  a = (a || '').trim(); b = (b || '').trim();
+  if (!a) return b; if (!b) return a;
+  const x = a.split(/\s+/), y = b.split(/\s+/);
+  let k = 0;
+  for (let i = Math.min(12, x.length, y.length); i > 0; i--) {
+    if (x.slice(-i).join(' ').toLowerCase() === y.slice(0, i).join(' ').toLowerCase()) { k = i; break; }
+  }
+  return (x.join(' ') + ' ' + y.slice(k).join(' ')).trim();
+}
+async function txActualizar(nota, blobId, fn) {
+  const w = document.createElement('div'); w.innerHTML = nota.html || '';
+  const el = w.querySelector('.audio[data-blob="' + blobId + '"]'); if (!el) return;
+  fn(el, w);
+  nota.html = w.innerHTML; nota.updated = Date.now();
+  await saveDoc(nota);
+  if (S.cur === nota) {
+    const live = doc().querySelector('.audio[data-blob="' + blobId + '"]'); if (!live) return;
+    const nuevo = w.querySelector('.tx[data-txfor="' + blobId + '"]');
+    const viejo = doc().querySelector('.tx[data-txfor="' + blobId + '"]');
+    if (nuevo) { const c = nuevo.cloneNode(true); if (viejo) viejo.replaceWith(c); else live.after(c); }
+    else if (viejo) viejo.remove();
+    if (el.dataset.tx) live.dataset.tx = el.dataset.tx; else delete live.dataset.tx;
+    if (el.dataset.txts) live.dataset.txts = el.dataset.txts;
+  }
+}
+function txPendiente() {
+  for (const d of S.docs.values()) {
+    if (d.type !== 'note' || d.deleted || d._lk || !d.html) continue;
+    const w = document.createElement('div'); w.innerHTML = d.html;
+    for (const el of w.querySelectorAll('.audio[data-blob]')) {
+      const st = el.dataset.tx;
+      if (st === 'pend') return {nota: d, blobId: el.dataset.blob, dur: +el.dataset.dur || 0};
+      if (st === 'err' && Date.now() - (+el.dataset.txt || 0) > 600000) return {nota: d, blobId: el.dataset.blob, dur: +el.dataset.dur || 0};
+    }
+  }
+  return null;
+}
+async function txKick() {
+  if (txCorriendo || !TXCFG() || !KEY || !isOnline()) return;
+  txCorriendo = true;
+  try {
+    for (;;) {
+      const t = txPendiente(); if (!t) break;
+      if (!isOnline()) break;
+      await txUna(t);
+    }
+  } catch (e) { console.warn('transcripcion', e); }
+  txCorriendo = false;
+}
+async function txUna(t) {
+  const {nota, blobId} = t;
+  if (isLocalDoc(nota)) { await txActualizar(nota, blobId, (el) => { el.dataset.tx = 'local'; }); return; }
+  const b = await loadBlob(blobId); if (!b) return;
+  await txActualizar(nota, blobId, (el, w) => { el.dataset.tx = 'par'; el.dataset.txt = String(Date.now()); txTexto(w, el, 'Transcribiendo el audio…', true); });
+  const t0 = Date.now();
+  try {
+    const partes = await txPartes(b.bytes);
+    const hechas = new Array(partes.length).fill('');
+    await Promise.all(partes.map(async (parte, i) => {
+      const r = await txEnviar(parte);
+      hechas[i] = String(r.text || '').trim();
+      try { console.log('TX_TROZO ' + i + ' ' + (r.ms || 0) + 'ms ' + hechas[i].length + ' letras'); } catch (e) {}
+      let acum = ''; for (const x of hechas) if (x) acum = txUnir(acum, x);
+      await txActualizar(nota, blobId, (el, w) => txTexto(w, el, acum, false));
+    }));
+    let fin = ''; for (const x of hechas) if (x) fin = txUnir(fin, x);
+    try { console.log('TX_MS ' + (Date.now() - t0) + ' trozos ' + partes.length + ' blob ' + blobId + ' letras ' + fin.length); } catch (e) {}
+    await txActualizar(nota, blobId, (el, w) => {
+      el.dataset.tx = fin ? 'ok' : 'vacio'; el.dataset.txts = String(Date.now() - t0);
+      txTexto(w, el, fin, false);
+    });
+  } catch (e) {
+    const cuota = !!e.cuota;
+    await txActualizar(nota, blobId, (el, w) => { el.dataset.tx = cuota ? 'cuota' : 'err'; el.dataset.txt = String(Date.now()); txTexto(w, el, '', false); });
+    if (cuota && !txAvisoCuota) { txAvisoCuota = true; toast('Cuota de transcripción agotada por hoy: el audio queda guardado y se reintenta mañana'); }
+  }
+}
+async function txPartes(bytes) {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  let audio = null, ac = null;
+  try { ac = new AC(); audio = await ac.decodeAudioData(bytes.buffer.slice(0)); } catch (e) { audio = null; }
+  try { if (ac) ac.close(); } catch (e) {}
+  if (!audio || !(audio.duration > 0)) return [bytes];
+  const dur = audio.duration;
+  if (dur <= 50) return [await txWav(audio, 0, dur)];
+  const n = Math.min(6, Math.ceil(dur / 45));
+  const paso = dur / n, partes = [];
+  for (let i = 0; i < n; i++) {
+    const desde = Math.max(0, i * paso - (i ? 0.25 : 0));
+    const hasta = Math.min(dur, (i + 1) * paso + (i < n - 1 ? 0.25 : 0));
+    partes.push(await txWav(audio, desde, hasta - desde));
+  }
+  return partes;
+}
+async function txWav(buf, desde, largo) {
+  const sr = 16000, n = Math.max(1, Math.ceil(largo * sr));
+  const off = new OfflineAudioContext(1, n, sr);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start(0, desde, largo);
+  const r = await off.startRendering();
+  const pcm = r.getChannelData(0), out = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(out);
+  const txt = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  txt(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); txt(8, 'WAVE'); txt(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  txt(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+  let o = 44;
+  for (let i = 0; i < pcm.length; i++) { const x = Math.max(-1, Math.min(1, pcm[i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+  return new Uint8Array(out);
+}
+async function txEnviar(bytes) {
+  const cfg = TXCFG();
+  const r = await fetch(cfg.url, {method: 'POST', headers: {'content-type': 'audio/wav', 'x-token': cfg.token}, body: bytes});
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  if (!r.ok) { const err = new Error(j.error || ('http ' + r.status)); err.cuota = !!j.cuota || r.status === 429; throw err; }
+  return j;
+}
+window.__txKick = txKick;
+
+/* Solo copia de prueba: si el emulador dejo un audio en la carpeta de la app, se
+   crea una nota de voz con el y se transcribe igual que una grabacion. En la app
+   de verdad AndroidBridge.audioPrueba() devuelve vacio y esto no hace nada. */
+async function txImportarPrueba() {
+  try {
+    if (!window.AndroidBridge || !AndroidBridge.audioPrueba) return;
+    const s = AndroidBridge.audioPrueba(); if (!s) return;
+    if ([...S.docs.values()].some(d => (d.html || '').indexOf('data-prueba="1"') >= 0)) return;
+    const bytes = unb64(s); if (!bytes || !bytes.length) return;
+    const id = uid();
+    await saveBlob(id, bytes, 'audio/mpeg', 'nota-de-voz');
+    let f = [...S.docs.values()].find(d => d.type === 'folder' && !d.deleted && !d.lk && d.name === 'Notas');
+    if (!f) { f = {id: uid(), type: 'folder', name: 'Notas', icon: '', created: Date.now()}; await saveDoc(f); }
+    const n = {id: uid(), type: 'note', folder: f.id, title: 'Nota de voz de prueba', html: '<div class="audio" data-blob="' + id + '" data-dur="0" data-name="nota-de-voz.mp3" data-tx="pend" data-prueba="1"></div><div><br></div>', created: Date.now(), updated: Date.now()};
+    await saveDoc(n); refreshLists(); txKick();
+  } catch (e) { console.warn('prueba', e); }
+}

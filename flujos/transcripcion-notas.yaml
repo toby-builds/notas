@@ -1,0 +1,48 @@
+# Transcripcion de una nota de voz: la nota se ve con el audio y, debajo, el
+# texto transcrito; despues se busca una palabra que solo esta en el texto
+# hablado. El audio de tres minutos lo deja el emulador en la carpeta de la app
+# antes de abrirla (el emulador no tiene microfono).
+appId: com.toby.notas.prueba
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Contraseña"
+    timeout: 90000
+- tapOn: "Contraseña"
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- extendedWaitUntil:
+    visible: "Carpetas|Buscar en todas las notas|Notas"
+    timeout: 60000
+- tapOn:
+    text: "Contraseña"
+    index: 1
+    optional: true
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- extendedWaitUntil:
+    visible: "Nota de voz de prueba"
+    timeout: 90000
+- takeScreenshot: 01-lista-con-la-nota
+- tapOn: "Nota de voz de prueba"
+- takeScreenshot: 02-nota-abierta
+- extendedWaitUntil:
+    visible: ".*ferretería.*"
+    timeout: 120000
+- takeScreenshot: 03-texto-debajo-del-audio
+- tapOn:
+    text: "‹ Carpetas|Carpetas"
+    optional: true
+- takeScreenshot: 04-carpetas
+- tapOn:
+    text: "Buscar en todas las notas|Buscar"
+    optional: true
+- inputText: "ferretería"
+- extendedWaitUntil:
+    visible: ".*ferretería.*"
+    timeout: 30000
+- takeScreenshot: 05-busqueda-en-el-texto
+- tapOn:
+    text: ".*ferretería.*"
+    optional: true
+- takeScreenshot: 06-nota-desde-la-busqueda

@@ -1,0 +1,75 @@
+name: Transcripcion de nota de voz
+
+# Prueba de punta a punta en el emulador: deja un audio de tres minutos en la
+# carpeta de la app, abre la copia de prueba, espera el texto transcrito y saca
+# capturas de la nota y de una busqueda dentro del texto. Deja tambien el
+# registro de tiempos del telefono (TX_MS) para medir cuanto tarda de verdad.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  transcripcion:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Codigo
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: APK de la copia de prueba
+        uses: actions/checkout@v5
+        with:
+          ref: apk-prueba
+          path: apkrama
+          persist-credentials: false
+
+      - name: Instalar Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Emulador, audio y capturas
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -x
+            adb uninstall com.toby.notas.prueba || true
+            adb install apkrama/notas-prueba.apk
+            adb shell mkdir -p /sdcard/Android/data/com.toby.notas.prueba/files
+            adb push ci/audio/nota-3min.mp3 /sdcard/Android/data/com.toby.notas.prueba/files/nota-prueba
+            adb shell ls -l /sdcard/Android/data/com.toby.notas.prueba/files/
+            adb logcat -c || true
+            mkdir -p capturas
+            cd capturas
+            maestro test ../flujos/transcripcion-notas.yaml || true
+            cd ..
+            adb logcat -d | grep -E 'TX_MS|TX_TROZO' > capturas/tiempos.txt || true
+            cat capturas/tiempos.txt || true
+            ls -l capturas
+
+      - name: Dejar capturas y tiempos en la rama transcripcion
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/rama" && mkdir -p "$RUNNER_TEMP/rama"
+          cp capturas/*.png capturas/tiempos.txt "$RUNNER_TEMP/rama/" 2>/dev/null || true
+          printf 'Transcripcion de una nota de voz de tres minutos, corrida %s.\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/rama/LEEME.txt"
+          cd "$RUNNER_TEMP/rama"
+          git init -q -b transcripcion
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Capturas y tiempos de la transcripcion"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" transcripcion
