@@ -24,18 +24,19 @@ appId: com.toby.notas.prueba
 - pressKey: Enter
 - inputText: "Una linea"
 - takeScreenshot: 01-barra-normal
-- tapOn: "Opciones de la nota"
-- tapOn: "Personalizar barra de formato"
+- longPressOn: "fmt"
 - takeScreenshot: 02-editando
+- tapOn: "Tabla"
+- tapOn: "Lista de comprobación"
+- takeScreenshot: 03-quitadas
 - tapOn: "Agregar un boton a la barra"
-- takeScreenshot: 03-hoja
-- tapOn: "Insertar la fecha"
-- takeScreenshot: 04-agregada
+- takeScreenshot: 04-hoja
+- tapOn: "Lista de comprobación"
+- takeScreenshot: 05-agregada
 - tapOn:
-    point: "50%,12%"
-- takeScreenshot: 05-hoja-cerrada
+    point: "50%,10%"
 - tapOn:
     text: "Listo"
     index: 0
 - takeScreenshot: 06-barra-final
-- assertVisible: "Insertar la fecha"
+- assertVisible: "Lista de comprobación"
