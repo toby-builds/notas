@@ -49,6 +49,16 @@ else
 fi
 anota "--- ultimas lineas de maestro ---"
 tail -c 20000 "$EV/maestro.log" >> "$EV/registro.txt" 2>/dev/null || true
+# --- El perro guardian: que la app reciba su identificador de avisos ---
+anota "--- avisos ---"
+anota "servicios de Google: $(adb shell pm list packages 2>/dev/null | grep -c 'com.google.android.gms')"
+adb shell am force-stop "$APP" > /dev/null 2>&1
+adb shell monkey -p "$APP" -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
+sleep 12
+adb logcat -d -s NotasAvisos:* FirebaseApp:* FirebaseInitProvider:* > "$EV/avisos.log" 2>&1 || true
+anota "lineas de avisos: $(wc -l < "$EV/avisos.log" 2>/dev/null || echo 0)"
+tail -c 4000 "$EV/avisos.log" >> "$EV/registro.txt" 2>/dev/null || true
+
 # Las capturas que saca el propio flujo viven en la carpeta de pruebas de maestro.
 find "$HOME/.maestro/tests" -name '*.png' -newermt '-40 minutes' -exec cp {} "$EV"/ \; 2>/dev/null || true
 cap 99-final
