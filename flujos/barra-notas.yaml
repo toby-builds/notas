@@ -1,5 +1,5 @@
-# La barra de botones, en el emulador: entrar a personalizar, agregar una
-# herramienta con el "+", cerrar y comprobar que quedo en la barra.
+# La barra de botones, en el emulador: entrar a personalizar, quitar una
+# herramienta, volver a meterla con el "+", y cerrar. Todo con toques de dedo.
 appId: com.toby.notas.prueba
 ---
 - launchApp:
@@ -19,24 +19,28 @@ appId: com.toby.notas.prueba
 - extendedWaitUntil:
     visible: "Carpetas"
     timeout: 60000
+- tapOn: "Ajustes"
+- tapOn: "Personalizar barra de formato"
 - tapOn: "Nueva nota"
-- inputText: "Prueba de la barra"
-- pressKey: Enter
-- inputText: "Una linea"
-- takeScreenshot: 01-barra-normal
-- longPressOn: "fmt"
-- takeScreenshot: 02-editando
-- tapOn: "Tabla"
+- extendedWaitUntil:
+    visible: "Listo"
+    timeout: 20000
+- takeScreenshot: 01-editando
 - tapOn: "Lista de comprobación"
-- takeScreenshot: 03-quitadas
+- takeScreenshot: 02-quitada
 - tapOn: "Agregar un boton a la barra"
-- takeScreenshot: 04-hoja
+- extendedWaitUntil:
+    visible: "Agregar a la barra"
+    timeout: 15000
+- takeScreenshot: 03-paleta
 - tapOn: "Lista de comprobación"
-- takeScreenshot: 05-agregada
-- tapOn:
-    point: "50%,10%"
+- takeScreenshot: 04-agregada
 - tapOn:
     text: "Listo"
     index: 0
-- takeScreenshot: 06-barra-final
+- takeScreenshot: 05-hoja-cerrada
+- tapOn:
+    text: "Listo"
+    index: 0
+- takeScreenshot: 06-final
 - assertVisible: "Lista de comprobación"

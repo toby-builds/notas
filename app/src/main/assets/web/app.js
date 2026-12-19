@@ -1961,7 +1961,7 @@ function tbEdit() {
   const quitar = e => {
     const b = e.target.closest('button'); if (!b) return;
     const k = b.dataset.k; if (!k || k === 'fmt') return;
-    L = L.filter(x => x !== k); render();
+    L = L.filter(x => x !== k); save(); render();
   };
   tools.addEventListener('click', quitar);
   toast('Arrastra para ordenar. Toca uno para quitarlo; con el + agregas otro.');
