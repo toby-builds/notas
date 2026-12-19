@@ -91,8 +91,8 @@ h1.big{font-size:34px;margin:4px 16px 2px;font-weight:700;letter-spacing:.01em}
 .filec i{width:28px;height:28px;border-radius:8px;background:var(--ok);flex:none}
 .filec b{font-weight:400;flex:1;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.filec small{color:var(--sub)}
 #toolbar{position:absolute;left:0;right:0;bottom:0;background:var(--bar);border-top:1px solid var(--line);display:flex;align-items:center;padding:6px 8px calc(8px + env(safe-area-inset-bottom));gap:6px;z-index:5}
-#tools{flex:1;display:flex;overflow-x:auto;gap:2px;scrollbar-width:none}#tools::-webkit-scrollbar{display:none}
-#tools button{flex:none;width:44px;height:44px;border-radius:12px;color:var(--sub);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
+#tools{flex:1;display:flex;overflow-x:auto;gap:2px;scrollbar-width:none;justify-content:space-between}#tools::-webkit-scrollbar{display:none}
+#tools button{flex:1 1 0;width:auto;min-width:44px;border-radius:12px;color:var(--sub);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
 #tools button.on{background:var(--tint);color:var(--a);box-shadow:inset 0 -3px 0 var(--a)}
 #tools svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #micbtn{flex:none;width:44px;height:44px;border-radius:50%;background:var(--field);color:var(--ink);display:flex;align-items:center;justify-content:center}
@@ -510,3 +510,8 @@ body.tbedit #panel{display:none!important}
 #fmtcard .fdot{width:44px;height:40px;border-radius:12px;background:var(--field);display:flex;align-items:center;justify-content:center;flex:none}
 #fmtcard .fdot i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px #00000018}
 #fmtcard .fmore{margin-top:12px;width:100%;height:44px;border-radius:12px;background:var(--field);color:var(--ink);font-size:15.5px;font-weight:600}
+
+/* La barra reparte sus iconos por igual en todo el ancho, sean dos, tres,
+   cuatro o cinco. Sin esto, con dos se quedaban pegados a la izquierda. */
+#tools{justify-content:space-between}
+#tools button{flex:1 1 0;width:auto;min-width:44px}
