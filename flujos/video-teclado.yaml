@@ -1,5 +1,5 @@
-# Recorrido para el video del teclado: nota abierta, teclado arriba, panel pegado encima,
-# un color con el teclado puesto, y seguir escribiendo sin que la nota salte.
+# Recorrido para el video: nota con teclado, panel con pestañas Texto y Color, un color
+# con la seleccion guardada, Listo y seguir escribiendo.
 appId: com.toby.notas.prueba
 ---
 - launchApp:
@@ -22,25 +22,29 @@ appId: com.toby.notas.prueba
 - tapOn:
     text: "Nueva nota"
     optional: true
-- inputText: "Prueba del teclado"
+- inputText: "Prueba del panel"
 - tapOn:
     point: "50%,32%"
-- inputText: "Escribo esta linea para ver el teclado."
+- inputText: "Escribo esta linea para ver el panel."
 - pressKey: Enter
 - inputText: "Y esta otra linea mas abajo."
-- pressKey: Enter
-- inputText: "Y una tercera."
 - takeScreenshot: v01-nota-con-teclado
 - tapOn:
     point: "50%,40%"
-- takeScreenshot: v02-teclado-arriba
+- takeScreenshot: v02-teclado
 - tapOn: "Formato"
-- takeScreenshot: v03-panel-encima-del-teclado
+- takeScreenshot: v03-panel-texto
+- tapOn: "Negrita"
+- takeScreenshot: v04-negrita
+- tapOn: "Color"
+- takeScreenshot: v05-panel-color
 - tapOn: "Letra Azul"
-- takeScreenshot: v04-color-con-teclado
+- takeScreenshot: v06-letra
+- tapOn: "Resaltado Verde"
+- takeScreenshot: v07-resaltado
 - tapOn: "Fondo Amarillo"
-- takeScreenshot: v05-fondo-con-teclado
-- tapOn: "Cerrar"
-- takeScreenshot: v06-panel-cerrado
+- takeScreenshot: v08-fondo
+- tapOn: "Listo"
+- takeScreenshot: v09-listo
 - inputText: " Sigo escribiendo sin que salte."
-- takeScreenshot: v07-sigue-escribiendo
+- takeScreenshot: v10-sigue
