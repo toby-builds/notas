@@ -80,8 +80,19 @@ async function toStore(d, plain) {
   o.title = 'Nota bloqueada'; o.html = ''; o.icon = ''; return o;
 }
 /* ---------- Almacen ---------- */
+/* Etiquetas escritas en el texto con el numeral: se crean solas al guardar (Toby, 2026-12-25).
+   Lo que el ponga a mano en el menu de etiquetas se queda: esto solo suma. */
+function tagsDelTexto(html) {
+  const t = plain(html) || '';
+  const out = [...t.matchAll(/#([\p{L}][\p{L}\d_-]{1,39})/gu)].map(m => m[1].toLowerCase());
+  return [...new Set(out)];
+}
 async function saveDoc(d, opts = {}) {
   if (d.deleted) { if (!d.delAt) d.delAt = Date.now(); } else if (d.delAt) delete d.delAt;
+  if (d.type === 'note' && d.html) {
+    const auto = tagsDelTexto(d.html);
+    if (auto.length) d.tags = [...new Set([...(d.tags || []), ...auto])];
+  }
   guardarVersion(d);
   d.updated = d._lk ? d.updated : Date.now();
   const st = await toStore(d, opts.plain);
@@ -1257,6 +1268,21 @@ function pickFrom(list, title, cur) { return new Promise(res => { $('#pktitle').
 function pickIcon(title, cur) { return pickFrom(FICONS, title, cur); }
 const NEMO = ['🙏','✝️','🕊️','📖','💌','💛','❤️','✨','🌿','🔥','💡','⭐','✅','📌','🌅','🕯️','👑','🌹','🌱','☁️','🎯','📣','🔔','⚖️','🟨','🟥','🧠','💳','🌐','📋','🚫','🏆','⚽','🧢','📅','💼','🛒','🔑','🔒','🎓','👥','❓','☕','🎵','📷','💻','📱','📚'];
 function pickEmoji(title, cur) { return pickFrom(NEMO, title, cur); }
+/* Todas las etiquetas de todas las notas, con su cuenta. */
+function allTags() {
+  const m = new Map();
+  for (const d of S.docs.values()) {
+    if (d.type !== 'note' || d.deleted) continue;
+    for (const t of (d.tags || [])) m.set(t, (m.get(t) || 0) + 1);
+  }
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'es'));
+}
+/* Abre la lista de notas de una etiqueta: se hace con el buscador, que ya entiende "#". */
+function verEtiqueta(t) {
+  S.folder = 'all'; const s = $('#lsearch'); if (s) s.value = '#' + t;
+  show('list'); renderList();
+  const lt = $('#listtitle'); if (lt) lt.textContent = '#' + t;
+}
 function renderFolders() {
   const rows = [{ id: 'all', name: 'Todas las notas', ic: '@all', lvl: 0 }];
   for (const x of foldersAll()) { const f = S.docs.get(x.id); if (f) rows.push({ id: x.id, name: f.name, ic: fic(f.icon), lvl: x.lvl, f }); }
@@ -1266,6 +1292,15 @@ function renderFolders() {
     const tail = kids ? `<button class="fexp" data-x="${r.id}" aria-label="${open ? 'Ocultar las subcarpetas' : 'Mostrar las subcarpetas'}" aria-expanded="${open ? 'true' : 'false'}">${open ? '▾' : '▸'}</button>` : '<span class="ch">›</span>';
     return `<div class="row2" data-f="${r.id}"${r.lvl ? ` style="padding-left:${16 + r.lvl * 26}px"` : ''}>${ic}<span class="nm">${(r.f && r.f.pinned) ? PINSVG : ''}${esc(r.name)}${(r.f && r.f.lk) ? ' ' + LSVG : ''}${(r.f && isLocalDoc(r.f)) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(r.id).length}</span>${(r.id !== 'all' && r.id !== 'trash') ? '<button class="fdots" aria-label="Opciones de la carpeta">⋯</button>' : ''}${tail}</div>`;
   }).join('');
+  /* Todas las etiquetas, con cuantas notas tiene cada una. Tocar una abre sus notas. */
+  const tl = $('#taglist'), tc = $('#tagcap');
+  const ets = allTags();
+  if (tl) {
+    tl.classList.toggle('hidden', !ets.length);
+    if (tc) tc.classList.toggle('hidden', !ets.length);
+    tl.innerHTML = ets.map(([t, n]) => `<div class="row2" data-t="${esc(t)}"><span class="emo">#</span><span class="nm">${esc(t)}</span><span class="ct">${n}</span><span class="ch">›</span></div>`).join('');
+    $$('#taglist .row2').forEach(r => r.onclick = () => verEtiqueta(r.dataset.t));
+  }
   const tr = $('#trashrow');
   const tn = notesIn('trash').length;
   if (tr) { tr.innerHTML = '<div class="row2" data-f="trash"><span class="fi gray">' + TSVG + '</span><span class="nm">Eliminadas</span><span class="ct">' + tn + '</span><span class="ch">›</span></div>';
@@ -1344,7 +1379,9 @@ const fold = s => String(s || '').split('').map(ch => ch.normalize('NFD').replac
 function ocrText(h) { return [...(h || '').matchAll(/data-ocr="([^"]*)"/g)].map(m => m[1]).join(' '); }
 /* v65: los nombres de los adjuntos guardados en la nota cuentan como texto buscable. */
 function attNames(h) { const d = document.createElement('div'); d.innerHTML = h || ''; return [...d.querySelectorAll('[data-name]')].map(e => e.getAttribute('data-name') || '').join(' '); }
-function searchDocs(q) { q = fold(q).trim(); if (!q) return []; return [...S.docs.values()].filter(d => d.type === 'note' && !d.deleted && !d._lk && (fold(d.title).includes(q) || fold(ocrText(d.html)).includes(q) || fold(plain(d.html)).includes(q) || fold(attNames(d.html)).includes(q))).sort((a, b) => b.updated - a.updated); }
+/* Buscar por etiqueta: vale "fe" y "#fe". */
+function matchTag(d, q) { const t = fold(q).replace(/^#/, '').trim(); return !!t && (d.tags || []).some(x => fold(x).includes(t)); }
+function searchDocs(q) { const raw = q; q = fold(q).trim(); if (!q) return []; return [...S.docs.values()].filter(d => d.type === 'note' && !d.deleted && !d._lk && (fold(d.title).includes(q) || fold(ocrText(d.html)).includes(q) || fold(plain(d.html)).includes(q) || fold(attNames(d.html)).includes(q) || matchTag(d, raw))).sort((a, b) => b.updated - a.updated); }
 function fdate(t) { const d = new Date(t), n = new Date(); if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString('es', {hour: '2-digit', minute: '2-digit'}); return d.toLocaleDateString('es', {day: 'numeric', month: 'short'}); }
 function cutText(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); if (!s) return ''; if (s.length <= n) return s; const t = s.slice(0, n); const i = t.lastIndexOf(' '); return (i > n * 0.55 ? t.slice(0, i) : t).replace(/[\s.,;:\-\u2013\u2014\u00b7]+$/, '') + '\u2026'; }
 const FOLD_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.6A2.6 2.6 0 0 1 5.6 5h3.7l2 2.6h6.1A2.6 2.6 0 0 1 20 10.2v6.2A2.6 2.6 0 0 1 17.4 19H5.6A2.6 2.6 0 0 1 3 16.4z"/></svg>';
@@ -1505,7 +1542,7 @@ function renderList() {
   const q = $('#lsearch').value.trim().toLowerCase(); HLQ = q;
   const ncmp = NORDER === 'nombre' ? (a, b) => fold(a.title || '').localeCompare(fold(b.title || ''), 'es') : (a, b) => (b.updated || 0) - (a.updated || 0);
   let list = notesIn(f).sort((a, b) => (b.pinned | 0) - (a.pinned | 0) || ncmp(a, b));
-  if (q) list = list.filter(d => !d._lk && fold(d.title).includes(fold(q)) || fold(ocrText(d.html)).includes(fold(q)) || fold(plain(d.html)).includes(fold(q)) || fold(attNames(d.html)).includes(fold(q)));
+  if (q) list = list.filter(d => !d._lk && (fold(d.title).includes(fold(q)) || fold(ocrText(d.html)).includes(fold(q)) || fold(plain(d.html)).includes(fold(q)) || fold(attNames(d.html)).includes(fold(q)) || matchTag(d, q)));
   const shareb = $('#sharefolder'); if (shareb) shareb.classList.toggle('hidden', f === 'trash');
   const subs = (q || !fd || fd.type !== 'folder' || f === 'all' || f === 'trash') ? [] : childFolders(f);
   const sb = $('#sublist');
@@ -2602,7 +2639,8 @@ async function insertTex() {
 function renderTags() {
   const row = $('#tagrow'); if (!row) return;
   const n = S.cur; const t = (n && n.tags) || [];
-  row.innerHTML = t.length ? t.map(x => '<span class="tag">#' + esc(x) + '</span>').join('') : '';
+  row.innerHTML = t.length ? t.map(x => '<button class="tag" data-t="' + esc(x) + '">#' + esc(x) + '</button>').join('') : '';
+  row.querySelectorAll('.tag').forEach(b => b.onclick = () => verEtiqueta(b.dataset.t));
   row.classList.toggle('hidden', !t.length);
 }
 async function editTags() {

@@ -373,7 +373,7 @@ body.tbedit #panel{display:none!important}
 #doc a.nlink{color:var(--a);text-decoration:underline}
 #doc sub,#doc sup{font-size:.72em}
 #tagrow{display:flex;gap:6px;flex-wrap:wrap;padding:0 20px 6px}
-#tagrow .tag{font-size:13px;color:var(--a);background:var(--tint);border-radius:8px;padding:2px 8px}
+#tagrow .tag{font:inherit;font-size:13px;color:var(--a);background:var(--tint);border:0;border-radius:8px;padding:3px 9px}
 
 /* La hoja de herramientas: la ultima fila tiene que verse entera y poder pulsarse. */
 .tools2 .box2{padding-bottom:26px}
