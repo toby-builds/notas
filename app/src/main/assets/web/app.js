@@ -1693,7 +1693,7 @@ const PAL = [
   const st = document.createElement('style');
   st.textContent = ':root{' + PAL.map(p => '--cd-' + p.k + ':' + p.bg[0]).join(';') + '}' +
     ':root[data-t=d]{' + PAL.map(p => '--cd-' + p.k + ':' + p.bg[1]).join(';') + '}' +
-    PAL.map(p => '.fold[data-c=' + p.k + '],.fixedb[data-c=' + p.k + ']{background:var(--cd-' + p.k + ')}').join('');
+    PAL.map(p => '.fold[data-c=' + p.k + '],.fixedb[data-c=' + p.k + '],.bgb[data-c=' + p.k + ']{background:var(--cd-' + p.k + ')}').join('');
   document.head.appendChild(st);
 })();
 const hlLast = () => { try { return localStorage.getItem('hl.last') || '#ffe680'; } catch (e) { return '#ffe680'; } };
@@ -1732,8 +1732,9 @@ function tbLoad() {
    comprobacion, tabla, adjuntar y microfono). Todo lo demas sigue existiendo dentro de
    "Formato" (Aa) y de su hoja "Mas herramientas": nada se pierde, solo deja de estar a la vista. */
 const BARKEYS = ['fmt', 'check', 'table', 'clip', 'rec'];
-/* Seis como maximo en la barra (Toby, 2026-12-25): "que pueda agregar hasta un maximo de seis". */
-const MAXBAR = 6;
+/* Siete como maximo en la barra (Toby, 2026-12-25): pidio seis y, al verlas puestas,
+   subio el tope a siete. A 412 de ancho siete caben justos y la barra sigue ajustada. */
+const MAXBAR = 7;
 const AAICON = '<span class="aa">Aa</span>';
 /* La barra: lo que Toby elige en "Personalizar". Aa no se puede quitar porque es
    la puerta a todos los formatos; si no queda nada, vuelven los cinco de siempre. */
@@ -1845,27 +1846,46 @@ function fmtPanel() {
   closeMenus();
   const nm = Object.fromEntries(TOOLS);
   const w = document.createElement('div'); w.id = 'fmtcard';
+  /* Los tres colores, a la vista y con su nombre (Toby, 2026-12-25): el de la letra,
+     el del fondo del parrafo (el recuadro, como el de "Cordura") y el resaltador.
+     Antes eran dos bolitas que abrian pestanas llamadas LETRA y FONDO bajo un titulo
+     que decia COLOR: parecian la misma cosa y habia que salir a buscar el resto. */
+  const swLetra = txPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('') +
+    '<i class="xi" data-c="n" aria-label="Sin color"></i>';
+  const swFondo = COLS.map(c => `<i data-c="${c[0]}" aria-label="${esc(c[1])}" style="${c[0] === 'n' ? 'background:transparent;box-shadow:inset 0 0 0 1px var(--line)' : 'background:var(--cd-' + c[0] + ')'}"></i>`).join('');
+  const swRes = hlPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('') +
+    '<i class="xi" data-c="n" aria-label="Sin color"></i>';
   w.innerHTML =
-    '<div class="fhead"><b>Formato</b><button class="fx" data-x="1" aria-label="Cerrar">✕</button></div>' +
-    '<div class="frow">' + [['H1', 'Título'], ['H2', 'Encabezado'], ['H3', 'Subtítulo'], ['P', 'Cuerpo']]
+    '<div class="fhead"><b>Formato</b><button class="fx" data-x="1" aria-label="Cerrar">\u2715</button></div>' +
+    '<div class="frow">' + [['H1', 'T\u00edtulo'], ['H2', 'Encabezado'], ['H3', 'Subt\u00edtulo'], ['P', 'Cuerpo']]
       .map(x => `<button class="ftxt" data-h="${x[0]}">${x[1]}</button>`).join('') + '</div>' +
     '<div class="frow fm">' +
       '<div class="fseg">' + ['B', 'I', 'U', 'S'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k}</button>`).join('') + '</div>' +
-      '<button class="fdot" data-p="brush" aria-label="Color del texto"><i style="background:var(--a)"></i></button>' +
-      '<button class="fdot" data-p="mark" aria-label="Resaltador"><i style="background:var(--hl)"></i></button>' +
     '</div>' +
     '<div class="frow fm">' +
       '<div class="fseg">' + ['bullet', 'num', 'check'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
       '<div class="fseg">' + ['outdent', 'indent'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
       '<div class="fseg">' + ['quote', 'link'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
     '</div>' +
-    '<button class="fmore" data-more="1">Más herramientas</button>';
+    '<div class="fcol"><span class="fcap">COLOR DE LA LETRA</span><div class="fsw" id="fL">' + swLetra + '</div></div>' +
+    '<div class="fcol"><span class="fcap">COLOR DEL FONDO</span><div class="fsw" id="fB">' + swFondo + '</div></div>' +
+    '<div class="fcol"><span class="fcap">RESALTADOR</span><div class="fsw" id="fH">' + swRes + '</div></div>' +
+    '<button class="fmore" data-more="1">M\u00e1s herramientas</button>';
   document.body.appendChild(w);
   w.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
   w.querySelector('[data-x]').onclick = () => w.remove();
   w.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { exec('formatBlock', b.dataset.h); markFmt(); });
   w.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { await runTool(b.dataset.k); markFmt(); });
-  w.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { w.remove(); runTool(b.dataset.p); });
+  /* Color de la letra: pinta lo seleccionado. */
+  w.querySelectorAll('#fL i').forEach(x => x.onclick = () => { setTextColor(x.dataset.c === 'n' ? null : x.dataset.c); w.remove(); toast('Color de la letra'); });
+  /* Color del fondo: el recuadro del parrafo, como el de "Cordura". */
+  w.querySelectorAll('#fB i').forEach(x => x.onclick = () => { setBlockColor(x.dataset.c); w.remove(); toast('Color del fondo'); });
+  /* Resaltador: marca por encima de lo seleccionado y no queda armado. */
+  w.querySelectorAll('#fH i').forEach(x => x.onclick = () => {
+    if (x.dataset.c === 'n') setHighlight(null);
+    else { try { localStorage.setItem('hl.last', x.dataset.c); } catch (e) {} setHighlight(x.dataset.c); }
+    S_HL.mode = null; S_HL.sticky = false; w.remove(); toast('Resaltado');
+  });
   w.querySelector('[data-more]').onclick = () => { w.remove(); toolsSheet(); };
   markFmt();
 }
@@ -1910,7 +1930,7 @@ function toolsSheet() {
       const i = l.indexOf(k);
       if (i >= 0 && k !== 'fmt') l.splice(i, 1);
       else if (i < 0) {
-        if (l.length >= MAXBAR) { toast('La barra admite seis. Quita una para poner otra.'); return; }
+        if (l.length >= MAXBAR) { toast('La barra admite siete. Quita una para poner otra.'); return; }
         l.push(k);
       }
       try { localStorage.setItem('notas.tbbar', JSON.stringify(l)); } catch (e) {}
