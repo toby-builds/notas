@@ -2544,6 +2544,41 @@ doc().addEventListener('click', e => {
   const a = t.closest('a'); if (a && a.href) { e.preventDefault(); if (window.AndroidBridge && AndroidBridge.openUrl) AndroidBridge.openUrl(a.href); else window.open(a.href, '_blank'); }
 });
 doc().addEventListener('input', onEdit);
+/* Al escribir "#" van saliendo las etiquetas que ya existen, para elegir sin escribirla
+   entera (como Apple; Toby lo pidio el 2026-12-25). Tocar una completa la palabra. */
+function tagSugerir() {
+  const caja = document.getElementById('tagsug');
+  const sel = getSelection();
+  if (!sel || !sel.rangeCount || !sel.isCollapsed) { if (caja) caja.remove(); return; }
+  const n = sel.anchorNode, o = sel.anchorOffset;
+  if (!n || n.nodeType !== 3 || !doc().contains(n)) { if (caja) caja.remove(); return; }
+  const antes = (n.nodeValue || '').slice(0, o);
+  const m = /#([\p{L}\d_-]{0,39})$/u.exec(antes);
+  if (!m) { if (caja) caja.remove(); return; }
+  const pref = fold(m[1]);
+  const lista = allTags().map(x => x[0]).filter(t => fold(t).startsWith(pref) && fold(t) !== pref).slice(0, 5);
+  if (!lista.length) { if (caja) caja.remove(); return; }
+  const w = caja || document.createElement('div');
+  w.id = 'tagsug';
+  w.innerHTML = lista.map(t => `<button data-t="${esc(t)}">#${esc(t)}</button>`).join('');
+  if (!caja) document.body.appendChild(w);
+  const r = document.createRange(); r.setStart(n, o - m[0].length); r.collapse(true);
+  const rc = r.getBoundingClientRect();
+  const alto = w.offsetHeight || 44;
+  w.style.left = Math.max(8, Math.min(innerWidth - 200, rc.left - 4)) + 'px';
+  w.style.top = Math.max(8, rc.top - alto - 8) + 'px';
+  w.querySelectorAll('button').forEach(b => b.onclick = () => {
+    const t = b.dataset.t;
+    const r2 = document.createRange();
+    r2.setStart(n, o - m[0].length); r2.setEnd(n, o);
+    const s2 = getSelection(); s2.removeAllRanges(); s2.addRange(r2);
+    doc().focus(); document.execCommand('insertText', false, '#' + t + ' ');
+    w.remove(); onEdit();
+  });
+}
+doc().addEventListener('input', () => { setTimeout(tagSugerir, 0); });
+doc().addEventListener('keyup', () => setTimeout(tagSugerir, 0));
+document.addEventListener('pointerdown', e => { const w = document.getElementById('tagsug'); if (w && !e.target.closest('#tagsug')) w.remove(); }, true);
 $('#title').addEventListener('input', () => { titleFit(); onEdit(); });
 $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setCaret(doc().firstElementChild || doc(), false); doc().focus(); } });
 doc().addEventListener('paste', e => {
