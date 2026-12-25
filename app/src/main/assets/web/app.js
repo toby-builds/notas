@@ -1858,8 +1858,13 @@ function fmtPanel(modo) {
   /* Una sola tarjeta para todo (Toby, 2026-12-25): la A la abre con el texto y los colores
      dentro, y la paleta abre la misma. Nada de dos pantallas distintas. */
   const soloColor = false;
+  /* Cerrar menus ANTES de guardar la seleccion: closeMenus() borra SEL_PANEL, y si se
+     llamaba despues el panel abria sin seleccion y los colores caian al parrafo entero
+     (el fallo del fondo y del resaltador, Toby 2026-12-25). */
+  closeMenus();
   selSnapshot();
   trackBlock();
+  SEL_ANCHOR = anchorFromSelection();
   /* El parrafo queda fijado al abrir: lo que se pinte despues va ahi aunque el teclado
      se cierre y el WebView suelte la seleccion. */
   PANEL_BLK = paraBlock();
@@ -1870,7 +1875,6 @@ function fmtPanel(modo) {
   keepScroll(() => hideKeyboard());
   if (sc0) [0, 60, 220, 520].forEach(ms => setTimeout(() => { if (sc0) sc0.scrollTop = top0; }, ms));
   document.querySelectorAll('#fmtcard').forEach(e => e.remove());
-  closeMenus();
   const nm = Object.fromEntries(TOOLS);
   const w = document.createElement('div'); w.id = 'fmtcard';
   /* Los tres colores, a la vista y con su nombre (Toby, 2026-12-25): el de la letra,
@@ -1887,28 +1891,44 @@ function fmtPanel(modo) {
     '<i class="xi" data-c="n" aria-label="Sin color"></i>';
   w.innerHTML =
     '<div class="fhead"><b>Formato</b><button class="fx" data-x="1" aria-label="Cerrar">\u2715</button></div>' +
-    (
-    '<div class="frow">' + [['H1', 'T\u00edtulo'], ['H2', 'Encabezado'], ['H3', 'Subt\u00edtulo'], ['P', 'Cuerpo']]
-      .map(x => `<button class="ftxt" data-h="${x[0]}">${x[1]}</button>`).join('') + '</div>' +
-    '<div class="frow fm">' +
-      '<div class="fseg">' + ['B', 'I', 'U', 'S'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k}</button>`).join('') + '</div>' +
+    /* Dos pestañas (Toby, 2026-12-25): Texto y Color. Cada una cabe entera en el alto del
+       teclado, sin amontonar. La seleccion no se toca al cambiar de pestaña. */
+    '<div class="ftabs"><button data-tab="texto" class="on">Texto</button><button data-tab="color">Color</button></div>' +
+    '<div class="fsec" id="fmtTexto">' +
+      '<div class="frow">' + [['H1', 'T\u00edtulo'], ['H2', 'Encabezado'], ['H3', 'Subt\u00edtulo'], ['P', 'Cuerpo']]
+        .map(x => `<button class="ftxt" data-h="${x[0]}">${x[1]}</button>`).join('') + '</div>' +
+      '<div class="frow fm">' +
+        '<div class="fseg">' + ['B', 'I', 'U', 'S'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k}</button>`).join('') + '</div>' +
+      '</div>' +
+      '<div class="frow fm">' +
+        '<div class="fseg">' + ['bullet', 'num', 'check'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+        '<div class="fseg">' + ['outdent', 'indent'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+        '<div class="fseg">' + ['quote', 'link'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+      '</div>' +
+      '<div class="frow fm">' +
+        '<div class="fseg">' + ['img', 'table', 'date'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+        '<div class="fseg">' + ['hr', 'fold', 'tags'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+      '</div>' +
     '</div>' +
-    '<div class="frow fm">' +
-      '<div class="fseg">' + ['bullet', 'num', 'check'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
-      '<div class="fseg">' + ['outdent', 'indent'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
-      '<div class="fseg">' + ['quote', 'link'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+    '<div class="fsec hidden" id="fmtColor">' +
+      '<div class="fcol"><span class="fcap">COLOR DE LA LETRA</span><div class="fsw" id="fL">' + swLetra + '</div></div>' +
+      '<div class="fcol"><span class="fcap">COLOR DEL FONDO</span><div class="fsw" id="fB">' + swFondo + '</div></div>' +
+      '<div class="fcol"><span class="fcap">RESALTADOR</span><div class="fsw" id="fH">' + swRes + '</div></div>' +
     '</div>' +
-    '<div class="frow fm">' +
-      '<div class="fseg">' + ['img', 'table', 'date'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
-      '<div class="fseg">' + ['hr', 'fold', 'tags'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
-    '</div>') +
-    ('<div class="fcol"><span class="fcap">COLOR DE LA LETRA</span><div class="fsw" id="fL">' + swLetra + '</div></div>' +
-    '<div class="fcol"><span class="fcap">COLOR DEL FONDO</span><div class="fsw" id="fB">' + swFondo + '</div></div>' +
-    '<div class="fcol"><span class="fcap">RESALTADOR</span><div class="fsw" id="fH">' + swRes + '</div></div>') +
-    '';
+    '<button class="fdone" data-done="1">Listo</button>';
   document.body.appendChild(w);
   w.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
-  w.querySelector('[data-x]').onclick = () => w.remove();
+  const cerrar = () => { w.remove(); try { doc().focus(); } catch (e) {} };
+  w.querySelector('[data-x]').onclick = cerrar;
+  w.querySelector('[data-done]').onclick = cerrar;
+  const ponerTab = t => {
+    w.querySelectorAll('[data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    w.querySelector('#fmtTexto').classList.toggle('hidden', t !== 'texto');
+    w.querySelector('#fmtColor').classList.toggle('hidden', t !== 'color');
+    /* La seleccion sigue guardada en SEL_PANEL: cambiar de pestaña no la toca. */
+  };
+  w.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => ponerTab(b.dataset.tab));
+  if (modo === 'color') ponerTab('color');
   w.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { exec('formatBlock', b.dataset.h); markFmt(); });
   w.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { await runTool(b.dataset.k); markFmt(); });
   /* Color de la letra: pinta lo seleccionado. */
@@ -2254,6 +2274,34 @@ function paraBlock() {
   if (!b && LAST_BLK && doc().contains(LAST_BLK)) b = LAST_BLK;
   return b || null;
 }
+/* La seleccion se guarda como posiciones de texto dentro del parrafo, no como un rango:
+   un rango se invalida en cuanto se pinta algo, y entonces el segundo color caia al
+   parrafo entero (Toby, 2026-12-25). Con las posiciones se puede reconstruir el rango
+   tantas veces como haga falta. */
+let SEL_ANCHOR = null;
+function anchorFromSelection() {
+  const r = inkRange(); if (!r) return null;
+  const blk = blockOfNode(r.startContainer) || blockOfNode(r.endContainer);
+  if (!blk) return null;
+  const pre = document.createRange(); pre.selectNodeContents(blk); pre.setEnd(r.startContainer, r.startOffset);
+  const a = pre.toString().length;
+  const pre2 = document.createRange(); pre2.selectNodeContents(blk); pre2.setEnd(r.endContainer, r.endOffset);
+  const b = pre2.toString().length;
+  return b > a ? {blk, a, b} : null;
+}
+function rangeFromAnchor(an) {
+  if (!an || !doc().contains(an.blk)) return null;
+  const w = document.createTreeWalker(an.blk, NodeFilter.SHOW_TEXT);
+  let pos = 0, s = null, e = null, n;
+  while ((n = w.nextNode())) {
+    const len = n.nodeValue.length;
+    if (s === null && an.a <= pos + len) s = [n, an.a - pos];
+    if (an.b <= pos + len) { e = [n, an.b - pos]; break; }
+    pos += len;
+  }
+  if (!s || !e) return null;
+  const r = document.createRange(); r.setStart(s[0], s[1]); r.setEnd(e[0], e[1]); return r;
+}
 /* Deja la linea que se esta tocando justo por encima del panel, sin mover nada si ya se ve. */
 function keepLineVisible() {
   const card = document.getElementById('fmtcard'); const sc = document.getElementById('edscroll');
@@ -2280,13 +2328,14 @@ function setTextColor(color) {
   /* Con seleccion, solo la seleccion. Sin seleccion, el parrafo entero (Toby, 2026-12-25).
      Con seleccion se usa execCommand, que es lo mismo que hace "Encabezado" y funciona en el
      WebView de Android; si no cambia nada, se pinta el rango a mano. */
-  const r = inkRange();
+  const r = rangeFromAnchor(SEL_ANCHOR) || inkRange();
   if (r) {
     keepScroll(() => {
+      const s0 = getSelection(); s0.removeAllRanges(); s0.addRange(r);
       const antes = doc().innerHTML;
       if (color) exec('foreColor', color);
       if (doc().innerHTML === antes) paintRange(r, color, 'color');
-      hideKeyboard();
+      SEL_ANCHOR = anchorFromSelection();
     });
     onEdit(); markColors(); markActive(); return;
   }
@@ -2314,13 +2363,14 @@ function setHighlight(color) {
   /* El resaltador solo pinta el fondo. Antes ademas ponia la tinta (negro o blanco) para
      asegurar el contraste, y eso pisaba el color de la letra que el usuario hubiera elegido
      (Toby, 2026-12-25: cada opcion hace solo lo suyo). */
-  let r = inkRange();
+  let r = rangeFromAnchor(SEL_ANCHOR) || inkRange();
   if (r) {
     keepScroll(() => {
+      const s0 = getSelection(); s0.removeAllRanges(); s0.addRange(r);
       const antes = doc().innerHTML;
       if (color) exec('hiliteColor', color);
       if (doc().innerHTML === antes) paintRange(r, color, 'backgroundColor');
-      hideKeyboard();
+      SEL_ANCHOR = anchorFromSelection();
     });
     S_HL.t = Date.now(); flattenBg(); onEdit(); markColors(); markActive(); return;
   }
