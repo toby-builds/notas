@@ -66,12 +66,9 @@ appId: com.toby.notas.prueba
 - back
 - takeScreenshot: 12-carpetas
 - tapOn:
-    text: "Ajustes"
+    text: "Editar la barra"
     optional: true
-- takeScreenshot: 13-ajustes
-- tapOn:
-    text: "Personalizar barra de formato"
-    optional: true
+- takeScreenshot: 13-editar-dentro-de-la-nota
 - takeScreenshot: 14-editar-barra
 - tapOn:
     text: "Insertar la fecha"
@@ -102,10 +99,7 @@ appId: com.toby.notas.prueba
 - takeScreenshot: 17-reabierta
 # 4) Agregar sin salir del panel
 - tapOn:
-    text: "Ajustes"
-    optional: true
-- tapOn:
-    text: "Personalizar barra de formato"
+    text: "Editar la barra"
     optional: true
 - takeScreenshot: 18-editar-otra-vez
 - tapOn:
