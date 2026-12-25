@@ -1855,7 +1855,10 @@ function attachSheet() {
 /* Panel de formato, calcado del de Apple Notas: se abre con Aa y trae los estilos de
    parrafo, negrita/cursiva/subrayado/tachado, color de letra, resaltador, listas,
    sangria, cita y enlace. "Mas herramientas" abre la hoja con todas las demas. */
-function fmtPanel() {
+function fmtPanel(modo) {
+  /* Cada boton hace solo lo suyo (Toby, 2026-12-25): Aa abre el texto (titulos, negrita,
+     cursiva, listas); la paleta abre los colores. Misma tarjeta, un solo proposito cada una. */
+  const soloColor = modo === 'color';
   selSnapshot();
   trackBlock();
   /* El parrafo queda fijado al abrir: lo que se pinte despues va ahi aunque el teclado
@@ -1876,7 +1879,8 @@ function fmtPanel() {
   const swRes = hlPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('') +
     '<i class="xi" data-c="n" aria-label="Sin color"></i>';
   w.innerHTML =
-    '<div class="fhead"><b>Formato</b><button class="fx" data-x="1" aria-label="Cerrar">\u2715</button></div>' +
+    '<div class="fhead"><b>' + (soloColor ? 'Color' : 'Texto') + '</b><button class="fx" data-x="1" aria-label="Cerrar">\u2715</button></div>' +
+    (soloColor ? '' :
     '<div class="frow">' + [['H1', 'T\u00edtulo'], ['H2', 'Encabezado'], ['H3', 'Subt\u00edtulo'], ['P', 'Cuerpo']]
       .map(x => `<button class="ftxt" data-h="${x[0]}">${x[1]}</button>`).join('') + '</div>' +
     '<div class="frow fm">' +
@@ -1886,10 +1890,11 @@ function fmtPanel() {
       '<div class="fseg">' + ['bullet', 'num', 'check'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
       '<div class="fseg">' + ['outdent', 'indent'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
       '<div class="fseg">' + ['quote', 'link'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
-    '</div>' +
+    '</div>') +
+    (soloColor ?
     '<div class="fcol"><span class="fcap">COLOR DE LA LETRA</span><div class="fsw" id="fL">' + swLetra + '</div></div>' +
     '<div class="fcol"><span class="fcap">COLOR DEL FONDO</span><div class="fsw" id="fB">' + swFondo + '</div></div>' +
-    '<div class="fcol"><span class="fcap">RESALTADOR</span><div class="fsw" id="fH">' + swRes + '</div></div>' +
+    '<div class="fcol"><span class="fcap">RESALTADOR</span><div class="fsw" id="fH">' + swRes + '</div></div>' : '') +
     '<button class="fmore" data-more="1">M\u00e1s herramientas</button>';
   document.body.appendChild(w);
   w.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
@@ -2475,9 +2480,9 @@ async function runTool(k) {
        mismo panel de Formato que Aa. Ya no hay hoja aparte con pestanas LETRA/FONDO/RESALTAR:
        eran dos pantallas distintas y una le mentia. */
     if (S_HL.mode || S_HL.sticky) { S_HL.mode = null; S_HL.sticky = false; markActive(); toast('Resaltador apagado'); return; }
-    fmtPanel(); return;
+    fmtPanel('color'); return;
   }
-  if (k === 'fmt') { fmtPanel(); return; }
+  if (k === 'fmt') { fmtPanel('texto'); return; }
   if (k === 'att' || k === 'plus') { insertSheet(); return; }
   if (k === 'slash') { toolsSheet(); return; }
   if (k === 'rec') { $('#micbtn').click(); return; }
@@ -2499,7 +2504,7 @@ async function runTool(k) {
   if (k === 'clear') { exec('removeFormat'); return; }
   if (k === 'undo') { doc().focus(); document.execCommand('undo'); onEdit(); return; }
   if (k === 'redo') { doc().focus(); document.execCommand('redo'); onEdit(); return; }
-  if (k === 'brush') { fmtPanel(); return; }
+  if (k === 'brush') { fmtPanel('color'); return; }
   if (k === 'H' || k === 'emoji' || k === 'bg') { panel(k); return; }
   /* closeMenus() borra la seleccion guardada; se rescata para que el formato caiga sobre lo marcado. */
   const __sel = SEL_PANEL ? SEL_PANEL.cloneRange() : null;
@@ -2556,7 +2561,7 @@ function setBlockColor0(c) {
 }
 function panel(t) {
   /* Las hojas viejas de color ya no existen: todo lo de color vive en Formato (Aa). */
-  if (t === 'brush' || t === 'mark') { fmtPanel(); return; }
+  if (t === 'brush' || t === 'mark') { fmtPanel('color'); return; }
   selSnapshot();
   const p = $('#panel'); if (!p.classList.contains('hidden') && p.dataset.t === t) { closeMenus(); return; } p.dataset.t = t;
   if (t === 'H') p.innerHTML = '<div class="cap3">TÍTULO</div><div class="hs"><span data-h="H1">H1</span><span data-h="H2">H2</span><span data-h="H3">H3</span><span data-h="H4">H4</span><span data-h="H5">H5</span><span data-h="H6">H6</span><span data-h="P">Texto</span><button class="pill" id="hcopy">Copiar enlace aquí</button></div>';
@@ -2899,7 +2904,7 @@ function selUpdate() { const b = $('#selbar'); if (!b) return; if (TB_EDIT) { b.
 document.addEventListener('selectionchange', () => { selTrack(); selUpdate(); trackBlock(); });
 (() => { const b = $('#sharesel'); if (!b) return; for (const x of [b, $('#delsel'), $('#colorsel'), $('#marksel'), $('#selb'), $('#seli'), $('#selu')]) { if (!x) continue; x.addEventListener('pointerdown', e => e.preventDefault()); x.addEventListener('mousedown', e => e.preventDefault()); }
   for (const [id, k] of [['#selb', 'B'], ['#seli', 'I'], ['#selu', 'U']]) { const el = $(id); if (el) el.onclick = () => runTool(k); }
-  $('#colorsel').onclick = () => fmtPanel(); $('#marksel').onclick = () => fmtPanel();
+  $('#colorsel').onclick = () => fmtPanel('color'); $('#marksel').onclick = () => fmtPanel('color');
   $('#delsel').onclick = () => { const t = selText(); if (!t) return; if (!confirm('¿Borrar el texto seleccionado (' + t.length + ' caracteres)? Puedes deshacer con el botón de deshacer del teclado.')) return; doc().focus(); document.execCommand('delete'); onEdit(); selUpdate(); toast('Texto borrado'); };
   b.onclick = async () => { const t = selText(); if (!t) return; if (!localStorage.getItem('shareWarn')) { if (!confirm('Al compartir, el contenido sale SIN cifrar hacia la app que elijas. ¿Continuar?')) return; localStorage.setItem('shareWarn', '1'); }
     if (window.AndroidBridge && AndroidBridge.shareOut) { let r = ''; try { r = AndroidBridge.shareOut('', t, '[]'); } catch (e) { r = 'ERR|' + e; } shareReport(r, 0); }
