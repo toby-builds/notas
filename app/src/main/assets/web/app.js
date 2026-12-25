@@ -1855,7 +1855,9 @@ function attachSheet() {
 function fmtPanel(modo) {
   /* Cada boton hace solo lo suyo (Toby, 2026-12-25): Aa abre el texto (titulos, negrita,
      cursiva, listas); la paleta abre los colores. Misma tarjeta, un solo proposito cada una. */
-  const soloColor = modo === 'color';
+  /* Una sola tarjeta para todo (Toby, 2026-12-25): la A la abre con el texto y los colores
+     dentro, y la paleta abre la misma. Nada de dos pantallas distintas. */
+  const soloColor = false;
   selSnapshot();
   trackBlock();
   /* El parrafo queda fijado al abrir: lo que se pinte despues va ahi aunque el teclado
@@ -1879,8 +1881,8 @@ function fmtPanel(modo) {
   const swRes = hlPick().map(c => `<i data-c="${c}" aria-label="Resaltado ${esc(nomDe(c))}" style="background:${c}"></i>`).join('') +
     '<i class="xi" data-c="n" aria-label="Sin color"></i>';
   w.innerHTML =
-    '<div class="fhead"><b>' + (soloColor ? 'Color' : 'Texto') + '</b><button class="fx" data-x="1" aria-label="Cerrar">\u2715</button></div>' +
-    (soloColor ? '' :
+    '<div class="fhead"><b>Formato</b><button class="fx" data-x="1" aria-label="Cerrar">\u2715</button></div>' +
+    (
     '<div class="frow">' + [['H1', 'T\u00edtulo'], ['H2', 'Encabezado'], ['H3', 'Subt\u00edtulo'], ['P', 'Cuerpo']]
       .map(x => `<button class="ftxt" data-h="${x[0]}">${x[1]}</button>`).join('') + '</div>' +
     '<div class="frow fm">' +
@@ -1891,10 +1893,9 @@ function fmtPanel(modo) {
       '<div class="fseg">' + ['outdent', 'indent'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
       '<div class="fseg">' + ['quote', 'link'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
     '</div>') +
-    (soloColor ?
-    '<div class="fcol"><span class="fcap">COLOR DE LA LETRA</span><div class="fsw" id="fL">' + swLetra + '</div></div>' +
+    ('<div class="fcol"><span class="fcap">COLOR DE LA LETRA</span><div class="fsw" id="fL">' + swLetra + '</div></div>' +
     '<div class="fcol"><span class="fcap">COLOR DEL FONDO</span><div class="fsw" id="fB">' + swFondo + '</div></div>' +
-    '<div class="fcol"><span class="fcap">RESALTADOR</span><div class="fsw" id="fH">' + swRes + '</div></div>' : '') +
+    '<div class="fcol"><span class="fcap">RESALTADOR</span><div class="fsw" id="fH">' + swRes + '</div></div>') +
     '<button class="fmore" data-more="1">M\u00e1s herramientas</button>';
   document.body.appendChild(w);
   w.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
