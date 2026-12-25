@@ -2156,15 +2156,37 @@ function inkRange() {
   if (!r && SEL_LAST && !SEL_LAST.collapsed && Date.now() - SEL_LAST_T < 600000 && doc().contains(SEL_LAST.commonAncestorContainer)) r = SEL_LAST.cloneRange();
   return r && !r.collapsed ? r : null;
 }
+/* Sin seleccion no se queda en nada (Toby, 2026-12-25): se pinta la palabra donde esta
+   el cursor y, si tampoco hay palabra, se avisa. */
+function wordRange() {
+  const s = getSelection(); if (!s || !s.rangeCount) return null;
+  const r = s.getRangeAt(0);
+  if (!r.collapsed) return r.cloneRange();
+  if (!doc().contains(r.startContainer)) return null;
+  let n = r.startContainer, o = r.startOffset;
+  if (n.nodeType !== 3) {
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let f = null;
+    while (w.nextNode()) { f = w.currentNode; break; }
+    if (!f) return null; n = f; o = 0;
+  }
+  const txt = n.nodeValue || '';
+  if (!/\S/.test(txt)) return null;
+  let a = o, b = o;
+  while (a > 0 && /\S/.test(txt[a - 1])) a--;
+  while (b < txt.length && /\S/.test(txt[b])) b++;
+  if (a === b) { let i = o; while (i > 0 && /\s/.test(txt[i - 1])) i--; if (!i) return null; a = i; while (a > 0 && /\S/.test(txt[a - 1])) a--; b = i; }
+  if (a === b) return null;
+  const nr = document.createRange(); nr.setStart(n, a); nr.setEnd(n, b); return nr;
+}
+/* Pintar no mueve la pantalla: se guarda y se devuelve el desplazamiento. */
+function keepScroll(fn) {
+  const sc = document.getElementById('edscroll'); const t = sc ? sc.scrollTop : 0;
+  try { return fn(); } finally { if (sc) { sc.scrollTop = t; requestAnimationFrame(() => { if (sc) sc.scrollTop = t; }); } }
+}
 function setTextColor(color) {
-  const r = inkRange();
-  if (r) { paintRange(r, color, 'color'); onEdit(); markColors(); markActive(); return; }
-  const live = selLive();
-  const blk = blockOfNode((live && live.startContainer) || (SEL_PANEL && SEL_PANEL.startContainer));
-  if (!blk) { toast('Toca primero el texto'); return; }
-  if (color) { blk.style.color = color; }
-  else { blk.style.removeProperty('color'); blk.querySelectorAll('span[style],font[color]').forEach(e => { e.style.removeProperty('color'); if (e.tagName === 'FONT') e.removeAttribute('color'); if (e.tagName === 'SPAN' && !e.getAttribute('style')) e.replaceWith(...e.childNodes); else if (e.tagName === 'FONT') e.replaceWith(...e.childNodes); }); }
-  onEdit(); markColors(); markActive();
+  const r = inkRange() || wordRange();
+  if (!r) { toast('Selecciona el texto primero'); return; }
+  keepScroll(() => paintRange(r, color, 'color')); onEdit(); markColors(); markActive();
 }
 function flattenBg() {
   /* Un resaltado nuevo encima de uno viejo quedaba anidado (color viejo afuera, nuevo adentro).
@@ -2179,11 +2201,10 @@ function setHighlight(color) {
   /* El resaltador solo pinta el fondo. Antes ademas ponia la tinta (negro o blanco) para
      asegurar el contraste, y eso pisaba el color de la letra que el usuario hubiera elegido
      (Toby, 2026-12-25: cada opcion hace solo lo suyo). */
-  const r = inkRange();
-  if (r) { paintRange(r, color, 'backgroundColor'); flattenBg(); onEdit(); markColors(); markActive(); return; }
-  S_HL.mode = color || null; S_HL.t = Date.now();
-  if (color) { exec('hiliteColor', color); }
-  else { const s = getSelection(); if (s && !s.isCollapsed) exec('hiliteColor', 'transparent'); }
+  const r = inkRange() || wordRange();
+  if (!r) { toast('Selecciona el texto primero'); return; }
+  keepScroll(() => paintRange(r, color, 'backgroundColor'));
+  S_HL.t = Date.now();
   flattenBg(); onEdit(); markColors(); markActive();
 }
 function titleFit() { const t = $('#title'); if (!t) return; t.style.height = 'auto'; const lh = parseFloat(getComputedStyle(t).lineHeight) || 36; t.style.height = Math.min(t.scrollHeight + 2, Math.round(lh * 4.4)) + 'px'; }
@@ -2277,7 +2298,6 @@ doc().addEventListener('paste', e => {
 });
 const COLS = PAL.map(p => [p.k, p.n, p.bg[0], p.bg[1]]).concat([['n', 'Sin fondo', 'transparent', 'transparent']]);
 /* El mismo boton de color sirve para la letra y para el fondo del bloque. */
-let CMODE = 'letra';
 function blockMenu(h) {
   const el = h.parentElement, isT = el.classList.contains('tblwrap'), isF = el.classList.contains('fold'); const m = $('#menu'); const items = [];
   if (!isT) items.push(['sw']);
@@ -2375,18 +2395,11 @@ async function editTags() {
 }
 async function runTool(k) {
   if (k === 'mark') {
-    /* Primer toque: abre los colores. Segundo toque: apaga el resaltador (regla nueva,
-       la de UpNote: el mismo boton que lo prende lo apaga). */
-    const p0 = $('#panel');
-    const abierto = !p0.classList.contains('hidden') && p0.dataset.t === 'mark';
-    if (abierto || S_HL.mode || S_HL.sticky) {
-      S_HL.mode = null; S_HL.sticky = false;
-      closeMenus(); markActive(); markColors();
-      toast('Resaltador apagado');
-      return;
-    }
-    p0.dataset.t = ''; panel('mark'); markColors(); markActive();
-    return;
+    /* Un solo sitio para los colores (Toby, 2026-12-25): el icono del resaltador abre el
+       mismo panel de Formato que Aa. Ya no hay hoja aparte con pestanas LETRA/FONDO/RESALTAR:
+       eran dos pantallas distintas y una le mentia. */
+    if (S_HL.mode || S_HL.sticky) { S_HL.mode = null; S_HL.sticky = false; markActive(); toast('Resaltador apagado'); return; }
+    fmtPanel(); return;
   }
   if (k === 'fmt') { fmtPanel(); return; }
   if (k === 'att' || k === 'plus') { insertSheet(); return; }
@@ -2410,7 +2423,8 @@ async function runTool(k) {
   if (k === 'clear') { exec('removeFormat'); return; }
   if (k === 'undo') { doc().focus(); document.execCommand('undo'); onEdit(); return; }
   if (k === 'redo') { doc().focus(); document.execCommand('redo'); onEdit(); return; }
-  if (k === 'H' || k === 'brush' || k === 'emoji' || k === 'bg') { panel(k); return; }
+  if (k === 'brush') { fmtPanel(); return; }
+  if (k === 'H' || k === 'emoji' || k === 'bg') { panel(k); return; }
   /* closeMenus() borra la seleccion guardada; se rescata para que el formato caiga sobre lo marcado. */
   const __sel = SEL_PANEL ? SEL_PANEL.cloneRange() : null;
   closeMenus();
@@ -2440,7 +2454,8 @@ async function runTool(k) {
   markActive();
 }
 function blockOfCaret() { const sel = getSelection(); if (!sel.rangeCount) return null; const a = sel.anchorNode; if (!a || !doc().contains(a)) return null; let el = a.nodeType === 1 ? a : a.parentElement; while (el && el.parentElement && el.parentElement !== doc()) el = el.parentElement; return el && el.parentElement === doc() ? el : null; }
-function setBlockColor(c) {
+function setBlockColor(c) { keepScroll(() => setBlockColor0(c)); }
+function setBlockColor0(c) {
   let el = blockOfCaret(); if (!el) { toast('Toca primero el párrafo'); return; }
   if (el.classList.contains('bgb')) {
     if (c === 'n') { const p = document.createElement('p'); p.innerHTML = '<br>'; el.replaceWith(...el.childNodes, p); onEdit(); return; }
@@ -2464,16 +2479,13 @@ function setBlockColor(c) {
   ['pointerup','pointercancel'].forEach(ev => tools.addEventListener(ev, () => { if (mh) { clearTimeout(mh); mh = null; } }));
 }
 function panel(t) {
+  /* Las hojas viejas de color ya no existen: todo lo de color vive en Formato (Aa). */
+  if (t === 'brush' || t === 'mark') { fmtPanel(); return; }
   selSnapshot();
   const p = $('#panel'); if (!p.classList.contains('hidden') && p.dataset.t === t) { closeMenus(); return; } p.dataset.t = t;
   if (t === 'H') p.innerHTML = '<div class="cap3">TÍTULO</div><div class="hs"><span data-h="H1">H1</span><span data-h="H2">H2</span><span data-h="H3">H3</span><span data-h="H4">H4</span><span data-h="H5">H5</span><span data-h="H6">H6</span><span data-h="P">Texto</span><button class="pill" id="hcopy">Copiar enlace aquí</button></div>';
   else if (t === 'emoji') p.innerHTML = '<div class="cap3">EMOJI</div><div class="emg">' + EMOJIS.map(x => `<span>${x}</span>`).join('') + '</div>';
   else if (t === 'bg') p.innerHTML = '<div class="cap3">FONDO DEL PÁRRAFO</div><div class="sw" id="swg">' + COLS.map(c => `<i data-c="${c[0]}" aria-label="${c[1]}" style="background:${c[0] === 'n' ? 'transparent' : 'var(--cd-' + c[0] + ')'};${c[0] === 'n' ? 'box-shadow:inset 0 0 0 1px var(--line)' : ''}"></i>`).join('') + '</div>';
-  else if (t === 'brush') p.innerHTML = `<div class="phead"><span class="cap3" id="capc">COLOR</span><button class="pill" id="cml" data-m="letra" style="${CMODE === 'letra' ? 'border-color:var(--a);color:var(--a)' : ''}">LETRA</button><button class="pill" id="cmf" data-m="fondo" style="${CMODE === 'fondo' ? 'border-color:var(--a);color:var(--a)' : ''}">FONDO</button></div>` + (CMODE === 'fondo'
-    ? '<div class="sw" id="swg">' + COLS.map(c => `<i data-c="${c[0]}" aria-label="${c[1]}" style="background:${c[0] === 'n' ? 'transparent' : 'var(--cd-' + c[0] + ')'};${c[0] === 'n' ? 'box-shadow:inset 0 0 0 1px var(--line)' : ''}"></i>`).join('') + '</div>'
-    : `<div class="sw" id="swc">${txPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`);
-  else { const hs = hlPick(); p.innerHTML = `<div class="phead"><span class="cap3" id="caph">RESALTADOR</span><button class="pill" id="psh" data-p="hl">DESACTIVADO</button></div><div class="sw" id="swh">${hs.map(c => `<i data-c="${c}" style="background:${c};color:${fgForHl(c)};text-align:center"><span style="font-style:normal;font-weight:700;font-size:15px;line-height:32px">A</span></i>`).join('')}<i class="xi" data-c="n" aria-label="Sin color"></i></div>`; }
-  p.classList.remove('hidden'); p.onpointerdown = e => e.preventDefault(); markColors();
   p.querySelectorAll('[data-h]').forEach(x => x.onclick = () => { exec('formatBlock', x.dataset.h); closeMenus(); });
   const hc = p.querySelector('#hcopy'); if (hc) hc.onclick = () => {
     const id = S.cur ? S.cur.id : '';
@@ -2483,25 +2495,7 @@ function panel(t) {
     closeMenus();
   };
   p.querySelectorAll('.emg span').forEach(x => x.onclick = () => { exec('insertText', x.textContent); });
-  p.querySelectorAll('#swc i').forEach(x => x.onclick = () => { if (x.dataset.c === 'n') { setTextColor(null); markColors(); markActive(); return; } setTextColor(x.dataset.c); });
-  p.querySelectorAll('#cml,#cmf').forEach(b => b.onclick = () => { CMODE = b.dataset.m; const pn = $('#panel'); pn.dataset.t = ''; panel('brush'); });
   p.querySelectorAll('#swg i').forEach(x => x.onclick = () => { setBlockColor(x.dataset.c); markColors(); markActive(); });
-  const pf = p.querySelector('#pst'); if (pf) pf.onclick = () => { setTextColor(null); };
-  const ph = p.querySelector('#psh'); if (ph) ph.onclick = () => {
-    const on = hlActive() || !!S_HL.mode;
-    setHighlight(on ? null : hlLast());
-    S_HL.sticky = !on;
-    markActive(); markColors();
-  };
-  p.querySelectorAll('#swh i').forEach(x => x.onclick = () => {
-    if (x.dataset.c === 'n') { S_HL.sticky = false; S_HL.mode = null; setHighlight(null); markActive(); markColors(); return; }
-    try { localStorage.setItem('hl.last', x.dataset.c); } catch (e) {}
-    /* Pinta lo seleccionado (aunque ya tenga otro color: paintRange limpia antes) y deja
-       el color armado para seguir seleccionando y pintando con el mismo, hasta el segundo toque. */
-    setHighlight(x.dataset.c);
-    S_HL.mode = x.dataset.c; S_HL.sticky = true; S_HL.t = Date.now();
-    markActive(); markColors();
-  });
 }
 const rgb2hex = s => { const m = /(\d+),\s*(\d+),\s*(\d+)/.exec(s || ''); return m ? '#' + [m[1], m[2], m[3]].map(x => (+x).toString(16).padStart(2, '0')).join('') : (s || '').toLowerCase(); };
 const S_HL = {mode: null, t: 0, typ: 0, sticky: false};
@@ -2530,14 +2524,9 @@ function splitOffHighlight() {
 doc().addEventListener('beforeinput', e => { S_HL.typ = Date.now(); if (/^insert(Text|CompositionText|FromPaste|ReplacementText)$/.test(e.inputType)) splitOffHighlight(); });
 doc().addEventListener('input', () => { S_HL.typ = Date.now(); });
 document.addEventListener('selectionchange', () => { const s = getSelection(); if (S_HL.mode && !S_HL.sticky && s.isCollapsed && Date.now() - S_HL.typ > 400 && Date.now() - S_HL.t > 500) { S_HL.mode = null; markActive(); if (!$("#panel").classList.contains("hidden")) markColors(); } });
-function markColors() {
-  const fc = rgb2hex(document.queryCommandValue('foreColor')); const act = fcActive(); const hc = hlColor(); const has = !!hc;
-  const pf = $('#pst'), ph = $('#psh');
-  if (pf) { pf.textContent = act ? 'ACTIVADO' : 'DESACTIVADO'; pf.classList.toggle('act', act); }
-  if (ph) { const on = !!S_HL.mode; ph.textContent = on ? 'ACTIVADO' : 'DESACTIVADO'; ph.classList.toggle('act', on); }
-  $$('#swc i').forEach(i => i.classList.toggle('sel', act && i.dataset.c === fc));
-  $$('#swh i').forEach(i => i.classList.toggle('sel', has && i.dataset.c === hc));
-}
+/* Las hojas viejas (con sus pills ACTIVADO y sus muestras #swc/#swh) ya no existen.
+   Queda solo el refresco del panel de Formato. */
+function markColors() { if (typeof markFmt === 'function') markFmt(); }
 function markActive() {
   const q = c => { try { return document.queryCommandState(c); } catch (e) { return false; } };
   const bl = (document.queryCommandValue('formatBlock') || '').toLowerCase(); const an = getSelection().anchorNode; const el = an && (an.nodeType === 1 ? an : an.parentElement);
@@ -2834,8 +2823,7 @@ function selUpdate() { const b = $('#selbar'); if (!b) return; if (TB_EDIT) { b.
 document.addEventListener('selectionchange', () => { selTrack(); selUpdate(); });
 (() => { const b = $('#sharesel'); if (!b) return; for (const x of [b, $('#delsel'), $('#colorsel'), $('#marksel'), $('#selb'), $('#seli'), $('#selu')]) { if (!x) continue; x.addEventListener('pointerdown', e => e.preventDefault()); x.addEventListener('mousedown', e => e.preventDefault()); }
   for (const [id, k] of [['#selb', 'B'], ['#seli', 'I'], ['#selu', 'U']]) { const el = $(id); if (el) el.onclick = () => runTool(k); }
-  const openP = t => { const p = $('#panel'); if (!p.classList.contains('hidden') && p.dataset.t === t) { closeMenus(); return; } p.dataset.t = ''; panel(t); };
-  $('#colorsel').onclick = () => openP('brush'); $('#marksel').onclick = () => openP('mark');
+  $('#colorsel').onclick = () => fmtPanel(); $('#marksel').onclick = () => fmtPanel();
   $('#delsel').onclick = () => { const t = selText(); if (!t) return; if (!confirm('¿Borrar el texto seleccionado (' + t.length + ' caracteres)? Puedes deshacer con el botón de deshacer del teclado.')) return; doc().focus(); document.execCommand('delete'); onEdit(); selUpdate(); toast('Texto borrado'); };
   b.onclick = async () => { const t = selText(); if (!t) return; if (!localStorage.getItem('shareWarn')) { if (!confirm('Al compartir, el contenido sale SIN cifrar hacia la app que elijas. ¿Continuar?')) return; localStorage.setItem('shareWarn', '1'); }
     if (window.AndroidBridge && AndroidBridge.shareOut) { let r = ''; try { r = AndroidBridge.shareOut('', t, '[]'); } catch (e) { r = 'ERR|' + e; } shareReport(r, 0); }
