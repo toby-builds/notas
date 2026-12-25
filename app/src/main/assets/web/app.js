@@ -1746,11 +1746,19 @@ const AAICON = '<span class="aa">Aa</span>';
    la puerta a todos los formatos; si no queda nada, vuelven los cinco de siempre. */
 function tbBar() {
   let sv = null; try { sv = JSON.parse(localStorage.getItem('notas.tbbar') || 'null'); } catch (e) {}
-  const okK = k => TOOLS.some(t => t[0] === k) || k === 'fmt';
-  let out = Array.isArray(sv) ? sv.filter(k => okK(k)) : [];
-  out = [...new Set(out)];
+  /* Solo cuenta lo que se puede pintar: una clave guardada sin icono no ocupa sitio ni
+     deja la barra "llena" con menos iconos de los que dice. */
+  const okK = k => k === 'fmt' || (TOOLS.some(t => t[0] === k) && !!ICONS[k]);
+  /* Instalacion nueva: las siete de fabrica. A una barra que ya existia se le completa
+     UNA vez lo que le falte, sin mover su orden; despues manda lo que el tenga, tambien
+     si decide quedarse con menos. */
+  let out = Array.isArray(sv) ? [...new Set(sv.filter(k => okK(k)))] : BARKEYS.slice();
   if (!out.includes('fmt')) out.unshift('fmt');
-  for (const k of BARKEYS) { if (out.length >= MAXBAR) break; if (!out.includes(k)) out.push(k); }
+  let mig = null; try { mig = localStorage.getItem('notas.tb7'); } catch (e) {}
+  if (Array.isArray(sv) && !mig) {
+    for (const k of BARKEYS) { if (out.length >= MAXBAR) break; if (!out.includes(k)) out.push(k); }
+    try { localStorage.setItem('notas.tb7', '1'); } catch (e) {}
+  }
   if (!out.length) out = BARKEYS.slice();
   return out.slice(0, MAXBAR);
 }
@@ -1849,6 +1857,11 @@ function attachSheet() {
    sangria, cita y enlace. "Mas herramientas" abre la hoja con todas las demas. */
 function fmtPanel() {
   selSnapshot();
+  trackBlock();
+  /* El parrafo queda fijado al abrir: lo que se pinte despues va ahi aunque el teclado
+     se cierre y el WebView suelte la seleccion. */
+  PANEL_BLK = paraBlock();
+  keepScroll(() => hideKeyboard());
   document.querySelectorAll('#fmtcard').forEach(e => e.remove());
   closeMenus();
   const nm = Object.fromEntries(TOOLS);
@@ -1922,7 +1935,8 @@ function toolsSheet() {
   const w = document.createElement('div');
   w.className = 'sheet2 tools2' + (enBarra() ? ' editok' : '');
   const dentro = new Set(tbBar());
-  w.innerHTML = '<div class="box2"><p class="t2">' + (enBarra() ? 'Agregar a la barra' : 'Todas las herramientas') + '</p><div class="tg">' +
+  const lleno = enBarra() && dentro.size >= MAXBAR;
+  w.innerHTML = '<div class="box2"><p class="t2">' + (enBarra() ? (lleno ? 'La barra está llena (7 de 7)' : 'Agregar a la barra') : 'Todas las herramientas') + '</p>' + (lleno ? '<p class="t3">Toca la que quieras: entra en su sitio y sale la última. Las que ya están, marcadas, se quitan al tocarlas.</p>' : '') + '<div class="tg">' +
     ks.map(k => `<button data-k="${k}"${enBarra() && dentro.has(k) ? ' class="on"' : ''} aria-label="${esc(nm[k] || k)}"><span class="ti">${ICONS[k]}</span><span class="tn">${esc(nm[k] || k)}</span></button>`).join('') +
     '</div><div class="row2b"><button class="link" id="tclose">' + (enBarra() ? 'Listo' : 'Cerrar') + '</button></div></div>';
   document.body.appendChild(w);
@@ -1937,7 +1951,20 @@ function toolsSheet() {
       const i = l.indexOf(k);
       if (i >= 0 && k !== 'fmt') l.splice(i, 1);
       else if (i < 0) {
-        if (l.length >= MAXBAR) { toast('La barra admite siete. Quita una para poner otra.'); return; }
+        /* Llena: entra en un toque y sale la ultima, diciendo cual. Nada de borrar antes. */
+        if (l.length >= MAXBAR) {
+          let fuera = -1;
+          for (let j = l.length - 1; j >= 0; j--) { if (l[j] !== 'fmt') { fuera = j; break; } }
+          if (fuera < 0) return;
+          const salio = l[fuera]; l[fuera] = k;
+          try { localStorage.setItem('notas.tbbar', JSON.stringify(l)); } catch (e) {}
+          if (TB_LIST) { TB_LIST.length = 0; l.forEach(x => TB_LIST.push(x)); }
+          tbRender();
+          if (TB_EDIT) { const nm3 = Object.fromEntries(TOOLS); document.getElementById('tools').innerHTML = l.map(x => `<button data-k="${x}" class="tbe" aria-label="${esc(nm3[x] || x)}">${ICONS[x]}</button>`).join(''); }
+          b.classList.toggle('on', l.includes(k));
+          toast('Entró ' + (nm[k] || k) + '; salió ' + (nm[salio] || salio));
+          return;
+        }
         l.push(k);
       }
       try { localStorage.setItem('notas.tbbar', JSON.stringify(l)); } catch (e) {}
@@ -1993,7 +2020,17 @@ function tbEdit() {
   /* Solo lo que tiene icono y nombre. Aa se pinta con su propio icono: antes se usaba
      ICONS['fmt'], que no existe, y al agregar algo la barra escribia la palabra "undefined". */
   const listo = k => k === 'fmt' || (ICONS[k] && nm[k]);
-  const render = () => { TB_LIST = L; tools.innerHTML = L.filter(listo).map(k => `<button data-k="${k}" class="tbe" aria-label="${esc(k === 'fmt' ? 'Formato' : nm[k])}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); };
+  const render = () => { TB_LIST = L; tools.innerHTML = L.filter(listo).map(k => `<button data-k="${k}" class="tbe" aria-label="${esc(k === 'fmt' ? 'Formato' : nm[k])}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); updMas(); };
+  /* Con siete puestas el "+" se apaga y lo dice el mismo: no hay aviso de error despues. */
+  let mas = null;
+  const updMas = () => {
+    if (!mas) return;
+    const n = L.filter(listo).length, lleno = n >= MAXBAR;
+    mas.textContent = lleno ? n + '/' + MAXBAR : '+';
+    mas.classList.toggle('full', lleno);
+    mas.setAttribute('aria-disabled', lleno ? 'true' : 'false');
+    mas.setAttribute('aria-label', lleno ? 'La barra esta llena: ' + n + ' de ' + MAXBAR : 'Agregar un boton a la barra');
+  };
   const save = () => { try { localStorage.setItem('notas.tbbar', JSON.stringify(L)); } catch (e) {} };
   const soltar = () => {
     if (hold) { clearTimeout(hold); hold = null; }
@@ -2012,10 +2049,11 @@ function tbEdit() {
   };
   render();
   /* Un "+" al lado de Listo abre la hoja de siempre; ahi, tocando una, entra en la barra. */
-  const mas = document.createElement('button'); mas.id = 'tbadd'; mas.className = 'tbDone'; mas.textContent = '+';
+  mas = document.createElement('button'); mas.id = 'tbadd'; mas.className = 'tbDone'; mas.textContent = '+';
   mas.setAttribute('aria-label', 'Agregar un boton a la barra');
   bar.appendChild(mas);
   mas.onclick = () => { EDITANDO_BARRA = true; toolsSheet(); };
+  updMas();
   /* Toque corto en un icono de la barra: lo saca (menos Aa, que es la puerta a todo). */
   const quitar = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -2093,6 +2131,17 @@ function exec(c, v) {
    El WebView de Android pierde o colapsa la seleccion cuando se toca el panel
    de colores. Guardamos el rango al abrir el panel y el color se aplica a ese
    rango en el DOM, sin depender de execCommand ni del bloque del cursor. */
+/* El bloque de texto donde esta el cursor, recordado aparte de la seleccion: en el
+   WebView de Android la seleccion se pierde al tocar el panel o al cerrar el teclado, y
+   con esto el color siempre tiene donde pintar (Toby, 2026-12-25). */
+let LAST_BLK = null, PANEL_BLK = null;
+function trackBlock() {
+  const s = getSelection(); if (!s || !s.rangeCount) return;
+  const r = s.getRangeAt(0);
+  if (!doc().contains(r.startContainer)) return;
+  const b = blockOfNode(r.startContainer);
+  if (b) LAST_BLK = b;
+}
 function selSnapshot() { const s = getSelection(); if (!s || !s.rangeCount) return; const r = s.getRangeAt(0); if (!doc().contains(r.commonAncestorContainer)) return; SEL_PANEL = r.cloneRange(); }
 function selTrack() {
   const s = getSelection(); if (!s || !s.rangeCount) return;
@@ -2180,7 +2229,16 @@ function inkRange() {
    "toca primero el parrafo" por haber rozado otra cosa. */
 function paraBlock() {
   const live = selLive();
-  return blockOfNode((live && live.startContainer) || (SEL_PANEL && SEL_PANEL.startContainer) || (SEL_LAST && SEL_LAST.startContainer));
+  let b = live ? blockOfNode(live.startContainer) : null;
+  if (!b && SEL_PANEL) b = blockOfNode(SEL_PANEL.startContainer);
+  if (!b && SEL_LAST) b = blockOfNode(SEL_LAST.startContainer);
+  if (!b && LAST_BLK && doc().contains(LAST_BLK)) b = LAST_BLK;
+  return b || null;
+}
+/* El teclado tapa la nota mientras el panel esta abierto: se cierra al abrirlo. */
+function hideKeyboard() {
+  try { if (window.AndroidBridge && AndroidBridge.hideKeyboard) { AndroidBridge.hideKeyboard(); return; } } catch (e) {}
+  const a = document.activeElement; if (a && a.blur) { try { a.blur(); } catch (e) {} }
 }
 /* Pintar no mueve la pantalla: se guarda y se devuelve el desplazamiento. */
 function keepScroll(fn) {
@@ -2191,8 +2249,8 @@ function setTextColor(color) {
   /* Con seleccion, solo la seleccion. Sin seleccion, el parrafo entero (Toby, 2026-12-25). */
   const r = inkRange();
   if (r) { keepScroll(() => paintRange(r, color, 'color')); onEdit(); markColors(); markActive(); return; }
-  const blk = paraBlock();
-  if (!blk) { toast('Toca el texto de la nota'); return; }
+  const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
+  if (!blk) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
   keepScroll(() => {
     if (color) blk.style.color = color;
     else {
@@ -2217,8 +2275,8 @@ function setHighlight(color) {
      (Toby, 2026-12-25: cada opcion hace solo lo suyo). */
   let r = inkRange();
   if (!r) {
-    const blk = paraBlock();
-    if (!blk) { toast('Toca el texto de la nota'); return; }
+    const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
+    if (!blk) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
     r = document.createRange(); r.selectNodeContents(blk);
   }
   keepScroll(() => paintRange(r, color, 'backgroundColor'));
@@ -2474,7 +2532,7 @@ async function runTool(k) {
 function blockOfCaret() { const sel = getSelection(); if (!sel.rangeCount) return null; const a = sel.anchorNode; if (!a || !doc().contains(a)) return null; let el = a.nodeType === 1 ? a : a.parentElement; while (el && el.parentElement && el.parentElement !== doc()) el = el.parentElement; return el && el.parentElement === doc() ? el : null; }
 function setBlockColor(c) { keepScroll(() => setBlockColor0(c)); }
 function setBlockColor0(c) {
-  let el = blockOfCaret() || paraBlock(); if (!el) { toast('Toca el texto de la nota'); return; }
+  let el = blockOfCaret() || (PANEL_BLK && doc().contains(PANEL_BLK) ? PANEL_BLK : paraBlock()); if (!el) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
   if (el.classList.contains('bgb')) {
     if (c === 'n') { const p = document.createElement('p'); p.innerHTML = '<br>'; el.replaceWith(...el.childNodes, p); onEdit(); return; }
     el.dataset.c = c; onEdit(); return;
@@ -2838,7 +2896,7 @@ else if (bioOn()) setTimeout(() => { if (!KEY) bioLogin(); }, 1200);
 /* ---------- Compartir solo la selección ---------- */
 function selText() { const sel = getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return ''; const d = $('#doc'); const r = sel.getRangeAt(0); if (!d || !d.contains(r.commonAncestorContainer)) return ''; return sel.toString().replace(/\u00a0/g, ' ').trim(); }
 function selUpdate() { const b = $('#selbar'); if (!b) return; if (TB_EDIT) { b.classList.add('hidden'); return; } const on = S.view === 'editor' && !!selText(); b.classList.toggle('hidden', !on); const t = $('#tools'); if (t) t.classList.toggle('hidden', on); }
-document.addEventListener('selectionchange', () => { selTrack(); selUpdate(); });
+document.addEventListener('selectionchange', () => { selTrack(); selUpdate(); trackBlock(); });
 (() => { const b = $('#sharesel'); if (!b) return; for (const x of [b, $('#delsel'), $('#colorsel'), $('#marksel'), $('#selb'), $('#seli'), $('#selu')]) { if (!x) continue; x.addEventListener('pointerdown', e => e.preventDefault()); x.addEventListener('mousedown', e => e.preventDefault()); }
   for (const [id, k] of [['#selb', 'B'], ['#seli', 'I'], ['#selu', 'U']]) { const el = $(id); if (el) el.onclick = () => runTool(k); }
   $('#colorsel').onclick = () => fmtPanel(); $('#marksel').onclick = () => fmtPanel();

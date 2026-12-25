@@ -535,3 +535,7 @@ body.tbedit #tools{flex:1 1 auto;min-width:0;justify-content:flex-start;overflow
 body.tbedit #toolbar{padding:6px 8px calc(16px + env(safe-area-inset-bottom));gap:6px}
 body.tbedit #tools button{width:34px;min-width:34px}
 body.tbedit .tbDone{padding:0 10px;font-size:14px}
+/* La barra llena se ve llena: el "+" se apaga y muestra 7/7 (Toby, 2026-12-25). */
+#toolbar .tbDone.full{opacity:.45;font-weight:600}
+#toolbar .tbDone.full:active{transform:none}
+.tools2 .t3{margin:-2px 0 10px;font-size:13.5px;color:var(--sub)}
