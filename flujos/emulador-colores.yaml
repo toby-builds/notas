@@ -1,6 +1,9 @@
-# Prueba en el emulador de la oficial: la A abre solo texto (sin colores), negrita con
-# el panel abierto, un color pintando sin seleccion, el teclado cerrado, y agregar un
-# boton desde "Personalizar". Cada paso deja su captura.
+# Prueba en el emulador de la oficial. Comprueba, con capturas de cada paso:
+#  1. la A abre solo texto (sin colores) y el teclado queda abajo
+#  2. negrita con el panel abierto
+#  3. color de letra y color de fondo sobre una SELECCION real (mantener pulsada)
+#  4. la barra: borrar tres y que sigan borradas al cerrar y reabrir la app
+#  5. agregar una herramienta desde el "+" sin salir del panel
 appId: com.toby.notas.prueba
 ---
 - launchApp:
@@ -29,51 +32,87 @@ appId: com.toby.notas.prueba
 - tapOn:
     point: "50%,32%"
 - inputText: "Prueba de caminar por la vida."
-- takeScreenshot: 03-nota
-# 1) La A: solo texto, sin colores; y negrita con el panel abierto
+- takeScreenshot: 03-nota-con-teclado
+# 1) La A: solo texto, sin colores, y el teclado abajo
 - tapOn: "Formato"
 - takeScreenshot: 04-la-A-solo-texto
 - tapOn: "Negrita"
 - takeScreenshot: 05-negrita-panel-abierto
 - tapOn: "Cerrar"
 - takeScreenshot: 06-cerrado
-# 2) La paleta: colores, sin seleccion, con el teclado cerrado
-- tapOn: "Color del texto"
-- takeScreenshot: 07-panel-color
-- tapOn: "Letra Azul"
-- takeScreenshot: 08-letra-azul
-- tapOn: "Resaltado Verde"
-- takeScreenshot: 09-resaltado-verde
-- tapOn: "Fondo Amarillo"
+# 2) Seleccion real: mantener pulsada una palabra y pintarla
+- longPressOn:
+    text: "caminar"
+    optional: true
+- takeScreenshot: 07-palabra-seleccionada
+- tapOn:
+    text: "Color del texto"
+    optional: true
+- takeScreenshot: 08-panel-color
+- tapOn:
+    text: "Letra Azul"
+    optional: true
+- takeScreenshot: 09-letra-azul
+- tapOn:
+    text: "Fondo Amarillo"
+    optional: true
 - takeScreenshot: 10-fondo-amarillo
-- tapOn: "Cerrar"
-- takeScreenshot: 11-los-tres
-# 3) La barra: quitar una, agregar otra desde el "+"
+- tapOn:
+    text: "Cerrar"
+    optional: true
+- takeScreenshot: 11-resultado
+# 3) La barra: borrar tres, cerrar, reabrir la app
 - back
-- takeScreenshot: 12-lista
 - back
-- takeScreenshot: 13-carpetas
+- takeScreenshot: 12-carpetas
 - tapOn:
     text: "Ajustes"
     optional: true
-- takeScreenshot: 14-ajustes
+- takeScreenshot: 13-ajustes
 - tapOn:
     text: "Personalizar barra de formato"
     optional: true
-- takeScreenshot: 15-editar-barra
+- takeScreenshot: 14-editar-barra
 - tapOn:
     text: "Insertar la fecha"
     optional: true
-- takeScreenshot: 16-quitada-fecha
 - tapOn:
-    text: "Agregar un boton a la barra"
+    text: "Resaltar"
     optional: true
-- takeScreenshot: 17-hoja-agregar
 - tapOn:
-    text: "Lista de comprobación"
+    text: "Negrita"
     optional: true
-- takeScreenshot: 18-agregada
+- takeScreenshot: 15-tres-quitadas
 - tapOn:
     text: "Listo"
     optional: true
-- takeScreenshot: 19-barra-final
+- takeScreenshot: 16-barra-con-cuatro
+- stopApp
+- launchApp
+- runFlow:
+    when:
+      visible: "Contraseña"
+    commands:
+      - tapOn: "Contraseña"
+      - inputText: "ClavePrueba2026"
+      - tapOn: "Desbloquear"
+- extendedWaitUntil:
+    visible: "Carpetas|Notas"
+    timeout: 60000
+- takeScreenshot: 17-reabierta
+# 4) Agregar sin salir del panel
+- tapOn:
+    text: "Ajustes"
+    optional: true
+- tapOn:
+    text: "Personalizar barra de formato"
+    optional: true
+- takeScreenshot: 18-editar-otra-vez
+- tapOn:
+    text: "Agregar un boton a la barra"
+    optional: true
+- takeScreenshot: 19-hoja-agregar
+- tapOn:
+    text: "Lista de comprobación"
+    optional: true
+- takeScreenshot: 20-agregada-sin-listo

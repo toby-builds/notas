@@ -1752,14 +1752,11 @@ function tbBar() {
   /* Instalacion nueva: las siete de fabrica. A una barra que ya existia se le completa
      UNA vez lo que le falte, sin mover su orden; despues manda lo que el tenga, tambien
      si decide quedarse con menos. */
-  let out = Array.isArray(sv) ? [...new Set(sv.filter(k => okK(k)))] : BARKEYS.slice();
+  /* Instalacion nueva: las siete de fabrica. Despues manda SOLO lo que el tenga: si deja
+     cinco, se quedan cinco; no se repone nada (Toby, 2026-12-25). */
+  if (!Array.isArray(sv)) return BARKEYS.slice();
+  let out = [...new Set(sv.filter(k => okK(k)))];
   if (!out.includes('fmt')) out.unshift('fmt');
-  let mig = null; try { mig = localStorage.getItem('notas.tb7'); } catch (e) {}
-  if (Array.isArray(sv) && !mig) {
-    for (const k of BARKEYS) { if (out.length >= MAXBAR) break; if (!out.includes(k)) out.push(k); }
-    try { localStorage.setItem('notas.tb7', '1'); } catch (e) {}
-  }
-  if (!out.length) out = BARKEYS.slice();
   return out.slice(0, MAXBAR);
 }
 /* Solo se pinta lo que tiene icono y nombre: una herramienta que no resuelve no
@@ -1971,6 +1968,7 @@ function toolsSheet() {
           if (TB_EDIT) { const nm3 = Object.fromEntries(TOOLS); document.getElementById('tools').innerHTML = l.map(x => `<button data-k="${x}" class="tbe" aria-label="${esc(nm3[x] || x)}">${ICONS[x]}</button>`).join(''); }
           b.classList.toggle('on', l.includes(k));
           toast('Entró ' + (nm[k] || k) + '; salió ' + (nm[salio] || salio));
+          w.remove(); EDITANDO_BARRA = false;
           return;
         }
         l.push(k);
@@ -1980,6 +1978,8 @@ function toolsSheet() {
       tbRender();
       if (TB_EDIT) { const nm2 = Object.fromEntries(TOOLS); document.getElementById('tools').innerHTML = l.map(x => `<button data-k="${x}" class="tbe" aria-label="${esc(nm2[x] || x)}">${ICONS[x]}</button>`).join(''); }
       b.classList.toggle('on', l.includes(k));
+      /* El cambio ya esta guardado: la hoja se cierra sola, sin dar Listo (Toby, 2026-12-25). */
+      w.remove(); EDITANDO_BARRA = false;
       return;
     }
     w.remove(); runTool(k);
@@ -2130,6 +2130,8 @@ function exec(c, v) {
     }
   }
   document.execCommand('styleWithCSS', false, true); document.execCommand(c, false, v);
+  /* Con el panel abierto el teclado no debe subir: se baja otra vez (Toby, 2026-12-25). */
+  if (document.getElementById('fmtcard')) hideKeyboard();
   if (volver && volver.n && doc().contains(volver.n)) {
     try { const r2 = document.createRange(); r2.setStart(volver.n, volver.o); r2.collapse(true); s.removeAllRanges(); s.addRange(r2); } catch (e) {}
   }
@@ -2254,9 +2256,19 @@ function keepScroll(fn) {
   try { return fn(); } finally { if (sc) { sc.scrollTop = t; requestAnimationFrame(() => { if (sc) sc.scrollTop = t; }); } }
 }
 function setTextColor(color) {
-  /* Con seleccion, solo la seleccion. Sin seleccion, el parrafo entero (Toby, 2026-12-25). */
+  /* Con seleccion, solo la seleccion. Sin seleccion, el parrafo entero (Toby, 2026-12-25).
+     Con seleccion se usa execCommand, que es lo mismo que hace "Encabezado" y funciona en el
+     WebView de Android; si no cambia nada, se pinta el rango a mano. */
   const r = inkRange();
-  if (r) { keepScroll(() => paintRange(r, color, 'color')); onEdit(); markColors(); markActive(); return; }
+  if (r) {
+    keepScroll(() => {
+      const antes = doc().innerHTML;
+      if (color) exec('foreColor', color);
+      if (doc().innerHTML === antes) paintRange(r, color, 'color');
+      hideKeyboard();
+    });
+    onEdit(); markColors(); markActive(); return;
+  }
   const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
   if (!blk) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
   keepScroll(() => {
@@ -2282,7 +2294,16 @@ function setHighlight(color) {
      asegurar el contraste, y eso pisaba el color de la letra que el usuario hubiera elegido
      (Toby, 2026-12-25: cada opcion hace solo lo suyo). */
   let r = inkRange();
-  if (!r) {
+  if (r) {
+    keepScroll(() => {
+      const antes = doc().innerHTML;
+      if (color) exec('hiliteColor', color);
+      if (doc().innerHTML === antes) paintRange(r, color, 'backgroundColor');
+      hideKeyboard();
+    });
+    S_HL.t = Date.now(); flattenBg(); onEdit(); markColors(); markActive(); return;
+  }
+  {
     const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
     if (!blk) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
     r = document.createRange(); r.selectNodeContents(blk);
