@@ -1764,8 +1764,12 @@ function tbBar() {
 function tbRender() {
   const nm = Object.fromEntries(TOOLS);
   const listo = k => k === 'fmt' || (ICONS[k] && nm[k]);
+  const ed = document.getElementById('tbeditbtn');
   $('#tools').innerHTML = tbBar().filter(listo).map(k =>
     `<button data-k="${k}" aria-label="${esc(k === 'fmt' ? 'Formato' : nm[k])}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join('');
+  /* Los tres puntos van DENTRO de la pildora, a lo largo con los demas: asi el fondo no
+     queda como una caja corta que muerde el borde (Toby, 2026-12-25). */
+  if (ed) $('#tools').appendChild(ed);
 }
 /* Hoja generica de opciones en cuadricula: la usan el "+", la foto y el menu de barra. */
 function gridSheet(cls, titulo, opts) {
@@ -1863,7 +1867,11 @@ function fmtPanel(modo) {
   /* El parrafo queda fijado al abrir: lo que se pinte despues va ahi aunque el teclado
      se cierre y el WebView suelte la seleccion. */
   PANEL_BLK = paraBlock();
+  const sc0 = document.getElementById('edscroll'); const top0 = sc0 ? sc0.scrollTop : 0;
   keepScroll(() => hideKeyboard());
+  /* Al cerrarse el teclado el WebView reacomoda la vista un poco despues: se vuelve a
+     dejar el texto donde estaba para que el panel no "salte" (Toby, 2026-12-25). */
+  if (sc0) [60, 220, 520].forEach(ms => setTimeout(() => { if (sc0) sc0.scrollTop = top0; }, ms));
   document.querySelectorAll('#fmtcard').forEach(e => e.remove());
   closeMenus();
   const nm = Object.fromEntries(TOOLS);

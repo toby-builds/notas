@@ -357,7 +357,7 @@ body.tbedit #panel{display:none!important}
 
 /* La barra tiene que caber entera en un telefono de 364: iconos de 34 y "Editar" corto.
    El micro ya no va fijo: es la herramienta "Grabar audio" del menu de barra. */
-#toolbar{gap:5px}
+#toolbar{gap:4px}
 #tools{gap:1px}
 #tools button{width:34px;height:44px}
 #tbmore{width:38px}
@@ -482,11 +482,11 @@ body.tbedit #panel{display:none!important}
 
 /* === Barra del editor, como la de Apple: una pildora con cinco iconos === */
 #toolbar{position:absolute;left:0;right:0;bottom:0;background:transparent;border:0;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 16px calc(16px + env(safe-area-inset-bottom));z-index:5}
-#tools{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:2px;height:48px;padding:0 8px;border-radius:24px;background:var(--card);box-shadow:0 1px 2px #0000000f;overflow:visible}
-#tools button{flex:0 0 auto;width:46px;height:44px;border-radius:14px;color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
+#tools{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:0;height:48px;padding:0 6px;border-radius:24px;background:var(--card);box-shadow:0 1px 2px #0000000f;overflow:visible}
+#tools button{flex:0 0 auto;width:44px;height:44px;border-radius:14px;color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
 #tools button.on{color:var(--a)}
 #tools button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-#tools .aa{font:600 21px/1 Inter;letter-spacing:-.02em}
+#tools .aa{font:600 19px/1 Inter;letter-spacing:-.03em}
 #selbar{flex:1 1 auto;justify-content:space-around;height:48px;padding:0 4px;border-radius:24px;background:var(--card);box-shadow:0 1px 2px #0000000f}
 #selbar button{width:44px;height:44px;font-size:18px;font-weight:700;border-radius:50%}
 #selbar #colorsel,#selbar #marksel,#selbar #sharesel{background:transparent;color:var(--ink)}
@@ -541,6 +541,6 @@ body.tbedit .tbDone{padding:0 10px;font-size:14px}
 .tools2 .t3{margin:-2px 0 10px;font-size:13.5px;color:var(--sub)}
 /* Los tres puntos al final de la barra abren el editor de la barra ahi mismo, dentro de la
    nota, sin pasar por Ajustes (Toby, 2026-12-25). */
-#tbeditbtn{flex:none;width:38px;height:44px;border-radius:12px;color:var(--sub);background:var(--field);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 0 0 1px var(--line)}
+#tbeditbtn{flex:0 0 auto;width:34px;height:44px;border-radius:14px;color:var(--sub);background:transparent;display:flex;align-items:center;justify-content:center;box-shadow:none;margin:0}
 #tbeditbtn svg{width:22px;height:22px}
 #toolbar.tbedit #tbeditbtn{display:none}
