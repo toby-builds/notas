@@ -1764,12 +1764,8 @@ function tbBar() {
 function tbRender() {
   const nm = Object.fromEntries(TOOLS);
   const listo = k => k === 'fmt' || (ICONS[k] && nm[k]);
-  const ed = document.getElementById('tbeditbtn');
   $('#tools').innerHTML = tbBar().filter(listo).map(k =>
     `<button data-k="${k}" aria-label="${esc(k === 'fmt' ? 'Formato' : nm[k])}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join('');
-  /* Los tres puntos van DENTRO de la pildora, a lo largo con los demas: asi el fondo no
-     queda como una caja corta que muerde el borde (Toby, 2026-12-25). */
-  if (ed) $('#tools').appendChild(ed);
 }
 /* Hoja generica de opciones en cuadricula: la usan el "+", la foto y el menu de barra. */
 function gridSheet(cls, titulo, opts) {
