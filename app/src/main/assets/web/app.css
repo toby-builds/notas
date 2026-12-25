@@ -553,3 +553,7 @@ body.tbedit .tbDone{padding:0 10px;font-size:14px}
 #tagsug{position:fixed;z-index:40;background:var(--card);border-radius:12px;box-shadow:0 4px 18px #00000033;padding:6px;display:flex;flex-direction:column;gap:2px;min-width:140px}
 #tagsug button{text-align:left;padding:8px 10px;border-radius:8px;color:var(--ink);font-size:15px;background:transparent}
 #tagsug button:active{background:var(--field)}
+/* Pantalla de etiquetas (Toby, 2026-12-25): entera, con su buscador arriba. */
+#tagscr{position:fixed;inset:0;z-index:35;background:var(--bg);display:flex;flex-direction:column;overflow-y:auto;padding-bottom:24px}
+#tagscr .top{background:transparent}
+#tagscr .searchpill{margin:0 16px 12px}

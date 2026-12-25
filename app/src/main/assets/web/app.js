@@ -1283,6 +1283,30 @@ function verEtiqueta(t) {
   show('list'); renderList();
   const lt = $('#listtitle'); if (lt) lt.textContent = '#' + t;
 }
+/* Pantalla de etiquetas: todas en lista vertical, con buscador arriba y su cuenta.
+   Al tocar una, sus notas (Toby, 2026-12-25). */
+function pantallaEtiquetas() {
+  const prev = document.getElementById('tagscr'); if (prev) prev.remove();
+  const w = document.createElement('div'); w.id = 'tagscr';
+  const pinta = (q) => {
+    const f = fold(q || '').trim();
+    const ets = allTags().filter(([t]) => !f || fold(t).includes(f));
+    document.getElementById('tagrows').innerHTML = ets.length
+      ? ets.map(([t, n]) => `<div class="row2" data-t="${esc(t)}"><span class="emo">#</span><span class="nm">${esc(t)}</span><span class="ct">${n}</span><span class="ch">›</span></div>`).join('')
+      : '<p class="sub" style="padding:14px 18px">No hay etiquetas que coincidan.</p>';
+    document.querySelectorAll('#tagrows .row2').forEach(r => r.onclick = () => { w.remove(); verEtiqueta(r.dataset.t); });
+  };
+  w.innerHTML = '<header class="top hcirc"><button class="cbtn" id="tagx" aria-label="Cerrar">' +
+    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+    '<span class="hspace"></span></header><h1 class="big">Etiquetas</h1>' +
+    '<div class="searchpill" style="margin:0 16px 12px"><input id="tagq" placeholder="Buscar una etiqueta"></div>' +
+    '<div id="tagrows" class="group"></div>';
+  document.body.appendChild(w);
+  w.querySelector('#tagx').onclick = () => w.remove();
+  const inp = w.querySelector('#tagq');
+  inp.oninput = () => pinta(inp.value);
+  pinta('');
+}
 function renderFolders() {
   const rows = [{ id: 'all', name: 'Todas las notas', ic: '@all', lvl: 0 }];
   for (const x of foldersAll()) { const f = S.docs.get(x.id); if (f) rows.push({ id: x.id, name: f.name, ic: fic(f.icon), lvl: x.lvl, f }); }
@@ -1298,8 +1322,10 @@ function renderFolders() {
   if (tl) {
     tl.classList.toggle('hidden', !ets.length);
     if (tc) tc.classList.toggle('hidden', !ets.length);
-    tl.innerHTML = ets.map(([t, n]) => `<div class="row2" data-t="${esc(t)}"><span class="emo">#</span><span class="nm">${esc(t)}</span><span class="ct">${n}</span><span class="ch">›</span></div>`).join('');
-    $$('#taglist .row2').forEach(r => r.onclick = () => verEtiqueta(r.dataset.t));
+    /* Una sola fila que abre la pantalla de etiquetas: con muchas, una lista larga aqui
+       obliga a bajar y bajar (Toby, 2026-12-25). */
+    const cnt = document.getElementById('tagcount'); if (cnt) cnt.textContent = ets.length;
+    const op = document.getElementById('tagopen'); if (op) op.onclick = () => pantallaEtiquetas();
   }
   const tr = $('#trashrow');
   const tn = notesIn('trash').length;
