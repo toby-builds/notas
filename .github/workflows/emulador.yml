@@ -1,0 +1,67 @@
+name: Emulador
+
+# Instala la oficial en un emulador de Android de verdad y hace la prueba de los
+# colores con Maestro: la A (solo texto), negrita con el panel abierto, un color
+# pintando sin seleccion, el teclado cerrado y un boton agregado desde editar.
+# Las capturas quedan en la rama emulador.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  emulador:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Codigo
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: APK oficial
+        uses: actions/checkout@v5
+        with:
+          ref: apk-oficial
+          path: apkrama
+          persist-credentials: false
+
+      - name: Instalar Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Emulador y prueba
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r apkrama/notas-oficial.apk
+            mkdir -p capturas
+            cd capturas
+            maestro test ../flujos/emulador-colores.yaml || true
+            ls -l
+
+      - name: Dejar las capturas en la rama emulador
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/rama" && mkdir -p "$RUNNER_TEMP/rama"
+          cp capturas/*.png "$RUNNER_TEMP/rama/" 2>/dev/null || true
+          cp capturas/*.txt "$RUNNER_TEMP/rama/" 2>/dev/null || true
+          printf 'Capturas del emulador (oficial 0.87), corrida %s.\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/rama/LEEME.txt"
+          cd "$RUNNER_TEMP/rama"
+          git init -q -b emulador
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Capturas del emulador"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" emulador

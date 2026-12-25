@@ -1,0 +1,79 @@
+# Prueba en el emulador de la oficial: la A abre solo texto (sin colores), negrita con
+# el panel abierto, un color pintando sin seleccion, el teclado cerrado, y agregar un
+# boton desde "Personalizar". Cada paso deja su captura.
+appId: com.toby.notas.prueba
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Contraseña"
+    timeout: 90000
+- takeScreenshot: 01-candado
+- tapOn: "Contraseña"
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- tapOn:
+    text: "Contraseña"
+    index: 1
+    optional: true
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- extendedWaitUntil:
+    visible: "Carpetas|Notas"
+    timeout: 60000
+- takeScreenshot: 02-dentro
+- tapOn:
+    text: "Nueva nota"
+    optional: true
+- inputText: "Prueba de colores"
+- tapOn:
+    point: "50%,32%"
+- inputText: "Prueba de caminar por la vida."
+- takeScreenshot: 03-nota
+# 1) La A: solo texto, sin colores; y negrita con el panel abierto
+- tapOn: "Formato"
+- takeScreenshot: 04-la-A-solo-texto
+- tapOn: "Negrita"
+- takeScreenshot: 05-negrita-panel-abierto
+- tapOn: "Cerrar"
+- takeScreenshot: 06-cerrado
+# 2) La paleta: colores, sin seleccion, con el teclado cerrado
+- tapOn: "Color del texto"
+- takeScreenshot: 07-panel-color
+- tapOn: "Letra Azul"
+- takeScreenshot: 08-letra-azul
+- tapOn: "Resaltado Verde"
+- takeScreenshot: 09-resaltado-verde
+- tapOn: "Fondo Amarillo"
+- takeScreenshot: 10-fondo-amarillo
+- tapOn: "Cerrar"
+- takeScreenshot: 11-los-tres
+# 3) La barra: quitar una, agregar otra desde el "+"
+- back
+- takeScreenshot: 12-lista
+- back
+- takeScreenshot: 13-carpetas
+- tapOn:
+    text: "Ajustes"
+    optional: true
+- takeScreenshot: 14-ajustes
+- tapOn:
+    text: "Personalizar barra de formato"
+    optional: true
+- takeScreenshot: 15-editar-barra
+- tapOn:
+    text: "Insertar la fecha"
+    optional: true
+- takeScreenshot: 16-quitada-fecha
+- tapOn:
+    text: "Agregar un boton a la barra"
+    optional: true
+- takeScreenshot: 17-hoja-agregar
+- tapOn:
+    text: "Lista de comprobación"
+    optional: true
+- takeScreenshot: 18-agregada
+- tapOn:
+    text: "Listo"
+    optional: true
+- takeScreenshot: 19-barra-final

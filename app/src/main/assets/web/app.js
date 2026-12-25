@@ -1873,10 +1873,13 @@ function fmtPanel(modo) {
      el del fondo del parrafo (el recuadro, como el de "Cordura") y el resaltador.
      Antes eran dos bolitas que abrian pestanas llamadas LETRA y FONDO bajo un titulo
      que decia COLOR: parecian la misma cosa y habia que salir a buscar el resto. */
-  const swLetra = txPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('') +
-    '<i class="xi" data-c="n" aria-label="Sin color"></i>';
-  const swFondo = COLS.map(c => `<i data-c="${c[0]}" aria-label="${esc(c[1])}" style="${c[0] === 'n' ? 'background:transparent;box-shadow:inset 0 0 0 1px var(--line)' : 'background:var(--cd-' + c[0] + ')'}"></i>`).join('');
-  const swRes = hlPick().map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('') +
+  /* Cada muestra dice que es y de que color: asi se puede tocar por su nombre (y un
+     lector de pantalla lo lee). */
+  const nomDe = hex => { const p = PAL.find(x => x.tx[0] === hex || x.tx[1] === hex || x.bg[0] === hex || x.bg[1] === hex); return p ? p.n : ''; };
+  const swLetra = txPick().map(c => `<i data-c="${c}" aria-label="Letra ${esc(nomDe(c))}" style="background:${c}"></i>`).join('') +
+    '<i class="xi" data-c="n" aria-label="Letra sin color"></i>';
+  const swFondo = COLS.map(c => `<i data-c="${c[0]}" aria-label="Fondo ${esc(c[1])}" style="${c[0] === 'n' ? 'background:transparent;box-shadow:inset 0 0 0 1px var(--line)' : 'background:var(--cd-' + c[0] + ')'}"></i>`).join('');
+  const swRes = hlPick().map(c => `<i data-c="${c}" aria-label="Resaltado ${esc(nomDe(c))}" style="background:${c}"></i>`).join('') +
     '<i class="xi" data-c="n" aria-label="Sin color"></i>';
   w.innerHTML =
     '<div class="fhead"><b>' + (soloColor ? 'Color' : 'Texto') + '</b><button class="fx" data-x="1" aria-label="Cerrar">\u2715</button></div>' +
