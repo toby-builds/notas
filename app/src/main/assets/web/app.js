@@ -1299,7 +1299,7 @@ function pantallaEtiquetas() {
   w.innerHTML = '<header class="top hcirc"><button class="cbtn" id="tagx" aria-label="Cerrar">' +
     '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
     '<span class="hspace"></span></header><h1 class="big">Etiquetas</h1>' +
-    '<div class="searchpill" style="margin:0 16px 12px"><input id="tagq" placeholder="Buscar una etiqueta"></div>' +
+    '<input id="tagq" placeholder="Buscar una etiqueta" aria-label="Buscar una etiqueta">' +
     '<div id="tagrows" class="group"></div>';
   document.body.appendChild(w);
   w.querySelector('#tagx').onclick = () => w.remove();
