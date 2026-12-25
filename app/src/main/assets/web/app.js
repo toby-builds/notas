@@ -2160,10 +2160,10 @@ function exec(c, v) {
   }
   document.execCommand('styleWithCSS', false, true); document.execCommand(c, false, v);
   /* Con el panel abierto el teclado no debe subir: se baja otra vez (Toby, 2026-12-25). */
-  if (document.getElementById('fmtcard')) hideKeyboard();
   if (volver && volver.n && doc().contains(volver.n)) {
     try { const r2 = document.createRange(); r2.setStart(volver.n, volver.o); r2.collapse(true); s.removeAllRanges(); s.addRange(r2); } catch (e) {}
   }
+  if (document.getElementById('fmtcard')) bajarTeclado();
   onEdit();
 }
 /* ---------- Rango recordado ----------
@@ -2335,6 +2335,12 @@ function keepLineVisible() {
   if (r.bottom > limite) sc.scrollTop += (r.bottom - limite);
   else if (r.top < 60) sc.scrollTop -= (60 - r.top);
 }
+/* Baja el teclado y lo vuelve a bajar un momento despues: Android lo abre al enfocar el
+   texto para aplicar negrita o un color, y una sola llamada no basta (Toby, 2026-12-25). */
+function bajarTeclado() {
+  hideKeyboard();
+  [40, 140, 320, 600].forEach(ms => setTimeout(hideKeyboard, ms));
+}
 /* El teclado tapa la nota mientras el panel esta abierto: se cierra al abrirlo. */
 function hideKeyboard() {
   try { if (window.AndroidBridge && AndroidBridge.hideKeyboard) { AndroidBridge.hideKeyboard(); return; } } catch (e) {}
@@ -2361,14 +2367,14 @@ function setTextColor(color) {
        teclado no vuelve a salir mientras el panel este abierto (Toby, 2026-12-25). */
     SEL_ANCHOR = anchorFromSelection() || SEL_ANCHOR;
     try { getSelection().removeAllRanges(); } catch (e) {}
-    if (document.getElementById('fmtcard')) hideKeyboard();
+    if (document.getElementById('fmtcard')) bajarTeclado();
     onEdit(); markColors(); markActive(); return;
   }
   const wr = wordRange();
   if (wr) {
     keepScroll(() => paintRange(wr, color, 'color'));
     try { getSelection().removeAllRanges(); } catch (e) {}
-    if (document.getElementById('fmtcard')) hideKeyboard();
+    if (document.getElementById('fmtcard')) bajarTeclado();
     onEdit(); markColors(); markActive(); return;
   }
   const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
@@ -2405,7 +2411,7 @@ function setHighlight(color) {
     });
     SEL_ANCHOR = anchorFromSelection() || SEL_ANCHOR;
     try { getSelection().removeAllRanges(); } catch (e) {}
-    if (document.getElementById('fmtcard')) hideKeyboard();
+    if (document.getElementById('fmtcard')) bajarTeclado();
     S_HL.t = Date.now(); flattenBg(); onEdit(); markColors(); markActive(); return;
   }
   {
@@ -2668,7 +2674,7 @@ async function runTool(k) {
   markActive();
 }
 function blockOfCaret() { const sel = getSelection(); if (!sel.rangeCount) return null; const a = sel.anchorNode; if (!a || !doc().contains(a)) return null; let el = a.nodeType === 1 ? a : a.parentElement; while (el && el.parentElement && el.parentElement !== doc()) el = el.parentElement; return el && el.parentElement === doc() ? el : null; }
-function setBlockColor(c) { keepScroll(() => setBlockColor0(c)); try { getSelection().removeAllRanges(); } catch (e) {} if (document.getElementById('fmtcard')) hideKeyboard(); }
+function setBlockColor(c) { keepScroll(() => setBlockColor0(c)); try { getSelection().removeAllRanges(); } catch (e) {} if (document.getElementById('fmtcard')) bajarTeclado(); }
 function setBlockColor0(c) {
   let el = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : (blockOfCaret() || paraBlock()); if (!el) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
   if (el.classList.contains('bgb')) {
