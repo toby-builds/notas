@@ -1863,9 +1863,12 @@ function fmtPanel(modo) {
   /* El parrafo queda fijado al abrir: lo que se pinte despues va ahi aunque el teclado
      se cierre y el WebView suelte la seleccion. */
   PANEL_BLK = paraBlock();
-  /* El teclado NO se cierra: el panel se pega encima de el y la nota se corre lo justo para
-     que la linea que se esta tocando quede a la vista (Toby, 2026-12-25). */
-  [0, 60, 220, 520].forEach(ms => setTimeout(keepLineVisible, ms));
+  /* El panel OCUPA EL LUGAR DEL TECLADO, como en Apple (Toby, 2026-12-25): se cierra el
+     teclado, el panel se pone en su espacio y la nota no se mueve. La seleccion queda
+     guardada en SEL_PANEL y se aplica sobre ella. */
+  const sc0 = document.getElementById('edscroll'); const top0 = sc0 ? sc0.scrollTop : 0;
+  keepScroll(() => hideKeyboard());
+  if (sc0) [0, 60, 220, 520].forEach(ms => setTimeout(() => { if (sc0) sc0.scrollTop = top0; }, ms));
   document.querySelectorAll('#fmtcard').forEach(e => e.remove());
   closeMenus();
   const nm = Object.fromEntries(TOOLS);
@@ -2579,7 +2582,7 @@ async function runTool(k) {
 function blockOfCaret() { const sel = getSelection(); if (!sel.rangeCount) return null; const a = sel.anchorNode; if (!a || !doc().contains(a)) return null; let el = a.nodeType === 1 ? a : a.parentElement; while (el && el.parentElement && el.parentElement !== doc()) el = el.parentElement; return el && el.parentElement === doc() ? el : null; }
 function setBlockColor(c) { keepScroll(() => setBlockColor0(c)); }
 function setBlockColor0(c) {
-  let el = blockOfCaret() || (PANEL_BLK && doc().contains(PANEL_BLK) ? PANEL_BLK : paraBlock()); if (!el) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
+  let el = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : (blockOfCaret() || paraBlock()); if (!el) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
   if (el.classList.contains('bgb')) {
     if (c === 'n') { const p = document.createElement('p'); p.innerHTML = '<br>'; el.replaceWith(...el.childNodes, p); onEdit(); return; }
     el.dataset.c = c; onEdit(); return;
