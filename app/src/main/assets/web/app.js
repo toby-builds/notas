@@ -1734,7 +1734,10 @@ function tbLoad() {
 /* La barra del editor, como la de Apple Notas: cinco iconos nada mas (Aa, lista de
    comprobacion, tabla, adjuntar y microfono). Todo lo demas sigue existiendo dentro de
    "Formato" (Aa) y de su hoja "Mas herramientas": nada se pierde, solo deja de estar a la vista. */
-const BARKEYS = ['fmt', 'check', 'table', 'clip', 'rec'];
+/* De fabrica, siete (Toby, 2026-12-25): las que el mismo eligio en su barra. Una
+   instalacion nueva arranca con estas; a una que ya tiene menos se le completan las que
+   falten sin tocar el orden de las suyas, y la que ya tiene siete se queda como esta. */
+const BARKEYS = ['fmt', 'B', 'I', 'S', 'bullet', 'date', 'mark'];
 /* Siete como maximo en la barra (Toby, 2026-12-25): pidio seis y, al verlas puestas,
    subio el tope a siete. A 412 de ancho siete caben justos y la barra sigue ajustada. */
 const MAXBAR = 7;
@@ -1744,9 +1747,10 @@ const AAICON = '<span class="aa">Aa</span>';
 function tbBar() {
   let sv = null; try { sv = JSON.parse(localStorage.getItem('notas.tbbar') || 'null'); } catch (e) {}
   const okK = k => TOOLS.some(t => t[0] === k) || k === 'fmt';
-  let out = Array.isArray(sv) ? sv.filter(k => okK(k)) : BARKEYS.slice();
+  let out = Array.isArray(sv) ? sv.filter(k => okK(k)) : [];
   out = [...new Set(out)];
   if (!out.includes('fmt')) out.unshift('fmt');
+  for (const k of BARKEYS) { if (out.length >= MAXBAR) break; if (!out.includes(k)) out.push(k); }
   if (!out.length) out = BARKEYS.slice();
   return out.slice(0, MAXBAR);
 }
