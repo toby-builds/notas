@@ -481,7 +481,7 @@ body.tbedit #panel{display:none!important}
 .fab:active{background:var(--field)}
 
 /* === Barra del editor, como la de Apple: una pildora con cinco iconos === */
-#toolbar{position:absolute;left:0;right:0;bottom:0;background:transparent;border:0;display:flex;align-items:center;gap:10px;padding:6px 16px calc(16px + env(safe-area-inset-bottom));z-index:5}
+#toolbar{position:absolute;left:0;right:0;bottom:0;background:transparent;border:0;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 16px calc(16px + env(safe-area-inset-bottom));z-index:5}
 #tools{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:2px;height:48px;padding:0 8px;border-radius:24px;background:var(--card);box-shadow:0 1px 2px #0000000f;overflow:visible}
 #tools button{flex:0 0 auto;width:46px;height:44px;border-radius:14px;color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
 #tools button.on{color:var(--a)}
@@ -511,7 +511,16 @@ body.tbedit #panel{display:none!important}
 #fmtcard .fdot i{width:22px;height:22px;border-radius:50%;display:block;box-shadow:inset 0 0 0 1px #00000018}
 #fmtcard .fmore{margin-top:12px;width:100%;height:44px;border-radius:12px;background:var(--field);color:var(--ink);font-size:15.5px;font-weight:600}
 
-/* La barra reparte sus iconos por igual en todo el ancho, sean dos, tres,
-   cuatro o cinco. Sin esto, con dos se quedaban pegados a la izquierda. */
-#tools{justify-content:space-between}
-#tools button{flex:1 1 0;width:auto;min-width:44px}
+/* La barra va justa: se ajusta a lo que lleva y va centrada, sin repartir los iconos
+   por todo el ancho (Toby, 2026-12-25: "que la barra quede justa"). Lleva como maximo
+   seis herramientas, asi que con seis mide 302 puntos y cabe entera en la pantalla. */
+#tools{flex:0 1 auto;justify-content:center}
+#tools button{flex:0 0 auto;width:46px;min-width:46px}
+/* Solo mientras se personaliza la barra hay sitio para el "+" y el "Listo": ahi la
+   fila se encoge y se desliza. Fuera de ahi no se mueve. */
+body.tbedit #toolbar{justify-content:flex-start}
+body.tbedit #tools{flex:1 1 auto;min-width:0;justify-content:flex-start;overflow-x:auto}
+/* En modo personalizar los iconos se aprietan un poco para que quepan las seis
+   herramientas junto al "+" y al "Listo", y se vea todo lo que hay puesto. */
+body.tbedit #tools button{width:38px;min-width:38px}
+body.tbedit .tbDone{padding:0 10px;font-size:14px}

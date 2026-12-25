@@ -1732,6 +1732,8 @@ function tbLoad() {
    comprobacion, tabla, adjuntar y microfono). Todo lo demas sigue existiendo dentro de
    "Formato" (Aa) y de su hoja "Mas herramientas": nada se pierde, solo deja de estar a la vista. */
 const BARKEYS = ['fmt', 'check', 'table', 'clip', 'rec'];
+/* Seis como maximo en la barra (Toby, 2026-12-25): "que pueda agregar hasta un maximo de seis". */
+const MAXBAR = 6;
 const AAICON = '<span class="aa">Aa</span>';
 /* La barra: lo que Toby elige en "Personalizar". Aa no se puede quitar porque es
    la puerta a todos los formatos; si no queda nada, vuelven los cinco de siempre. */
@@ -1742,9 +1744,16 @@ function tbBar() {
   out = [...new Set(out)];
   if (!out.includes('fmt')) out.unshift('fmt');
   if (!out.length) out = BARKEYS.slice();
-  return out;
+  return out.slice(0, MAXBAR);
 }
-function tbRender() { const nm = Object.fromEntries(TOOLS); $('#tools').innerHTML = tbBar().map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); }
+/* Solo se pinta lo que tiene icono y nombre: una herramienta que no resuelve no
+   deja hueco ni deja la palabra "undefined" escrita en la barra. */
+function tbRender() {
+  const nm = Object.fromEntries(TOOLS);
+  const listo = k => k === 'fmt' || (ICONS[k] && nm[k]);
+  $('#tools').innerHTML = tbBar().filter(listo).map(k =>
+    `<button data-k="${k}" aria-label="${esc(k === 'fmt' ? 'Formato' : nm[k])}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join('');
+}
 /* Hoja generica de opciones en cuadricula: la usan el "+", la foto y el menu de barra. */
 function gridSheet(cls, titulo, opts) {
   document.querySelectorAll('.sheet2.' + cls).forEach(e => e.remove());
@@ -1899,7 +1908,11 @@ function toolsSheet() {
       /* Se queda la hoja abierta para poder meter varias seguidas. */
       const l = tbBar();
       const i = l.indexOf(k);
-      if (i >= 0 && k !== 'fmt') l.splice(i, 1); else if (i < 0) l.push(k);
+      if (i >= 0 && k !== 'fmt') l.splice(i, 1);
+      else if (i < 0) {
+        if (l.length >= MAXBAR) { toast('La barra admite seis. Quita una para poner otra.'); return; }
+        l.push(k);
+      }
       try { localStorage.setItem('notas.tbbar', JSON.stringify(l)); } catch (e) {}
       if (TB_LIST) { TB_LIST.length = 0; l.forEach(x => TB_LIST.push(x)); }
       tbRender();
@@ -1935,7 +1948,11 @@ function tbEdit() {
   document.querySelectorAll('.sheet2').forEach(e => e.remove());
   document.body.classList.add('tbedit');
   closeMenus();
-  setTimeout(() => { if (TB_EDIT) document.querySelectorAll('.sheet2').forEach(e => e.remove()); }, 500);
+  /* Se cierran las hojas que ya estaban abiertas antes de entrar, pero no la que se
+     abra despues: antes se borraban TODAS a los 500 ms y se llevaba por delante la
+     hoja "Agregar a la barra" si se abria enseguida. */
+  const hojasPrevias = [...document.querySelectorAll('.sheet2')];
+  setTimeout(() => { if (TB_EDIT) hojasPrevias.forEach(e => e.remove()); }, 500);
   TB_EDIT = true; TB_TS = Date.now();
   let L = tbBar(); TB_LIST = L;
   const tools = $('#tools'), bar = $('#toolbar'), docEl = $('#doc');
@@ -1946,15 +1963,27 @@ function tbEdit() {
   const done = document.createElement('button'); done.id = 'tbdone2'; done.className = 'tbDone'; done.textContent = 'Listo';
   bar.appendChild(done);
   const nm = Object.fromEntries(TOOLS);
-  const render = () => { TB_LIST = L; tools.innerHTML = L.map(k => `<button data-k="${k}" class="tbe" aria-label="${nm[k]}">${ICONS[k]}</button>`).join(''); };
+  /* Solo lo que tiene icono y nombre. Aa se pinta con su propio icono: antes se usaba
+     ICONS['fmt'], que no existe, y al agregar algo la barra escribia la palabra "undefined". */
+  const listo = k => k === 'fmt' || (ICONS[k] && nm[k]);
+  const render = () => { TB_LIST = L; tools.innerHTML = L.filter(listo).map(k => `<button data-k="${k}" class="tbe" aria-label="${esc(k === 'fmt' ? 'Formato' : nm[k])}">${k === 'fmt' ? AAICON : ICONS[k]}</button>`).join(''); };
   const save = () => { try { localStorage.setItem('notas.tbbar', JSON.stringify(L)); } catch (e) {} };
+  const soltar = () => {
+    if (hold) { clearTimeout(hold); hold = null; }
+    drag = null;
+    window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); window.removeEventListener('touchmove', tm);
+  };
   const close = () => {
     TB_EDIT = false; save();
     document.body.classList.remove('tbedit');
-    bar.classList.remove('tbedit'); done.remove(); const mb = document.getElementById('tbadd'); if (mb) mb.remove(); tools.removeEventListener('click', quitar); TB_LIST = null;
+    bar.classList.remove('tbedit'); done.remove(); const mb = document.getElementById('tbadd'); if (mb) mb.remove();
+    /* Se sueltan todos los escuchas: fuera de "Personalizar" la barra no se mueve ni se desliza. */
+    tools.removeEventListener('click', quitar); tools.removeEventListener('pointerdown', onDown); tools.removeEventListener('pointerup', onUp);
+    soltar(); TB_LIST = null;
     if (wasEditable === null) docEl.removeAttribute('contenteditable'); else docEl.setAttribute('contenteditable', wasEditable);
     tbRender(); selUpdate(); TB_TS = Date.now(); toast('Barra guardada');
   };
+  render();
   /* Un "+" al lado de Listo abre la hoja de siempre; ahi, tocando una, entra en la barra. */
   const mas = document.createElement('button'); mas.id = 'tbadd'; mas.className = 'tbDone'; mas.textContent = '+';
   mas.setAttribute('aria-label', 'Agregar un boton a la barra');
@@ -1964,7 +1993,9 @@ function tbEdit() {
   const quitar = e => {
     const b = e.target.closest('button'); if (!b) return;
     const k = b.dataset.k; if (!k || k === 'fmt') return;
-    L = L.filter(x => x !== k); save(); render();
+    const i = L.indexOf(k); if (i < 0) return;
+    /* En el sitio, no una lista nueva: la que se guarda y la que se pinta son la misma. */
+    L.splice(i, 1); save(); render();
   };
   tools.addEventListener('click', quitar);
   toast('Arrastra para ordenar. Toca uno para quitarlo; con el + agregas otro.');
@@ -1977,7 +2008,7 @@ function tbEdit() {
     if (!drag) return;
     const el = drag; drag = null; el.classList.remove('drag');
     const ks = btns().map(b => b.dataset.k);
-    if (ks.length === L.length) { L = ks; save(); }
+    if (ks.length === L.length) { L.length = 0; ks.forEach(x => L.push(x)); save(); }
   };
   const move = e => {
     if (hold && Math.abs(e.clientX - x0) > 12) { clearTimeout(hold); hold = null; }
@@ -1986,17 +2017,21 @@ function tbEdit() {
     const x = e.clientX;
     for (const o of btns()) { if (o === drag) continue; const b = o.getBoundingClientRect(); if (x >= b.left && x <= b.right) { tools.insertBefore(drag, x > b.left + b.width / 2 ? o.nextSibling : o); break; } }
   };
-  tools.addEventListener('pointerdown', e => {
+  const onDown = e => {
+    if (!TB_EDIT) return;
     const b = e.target.closest('button'); if (!b) return;
     x0 = e.clientX;
     hold = setTimeout(() => {
+      if (!TB_EDIT) return;
       hold = null; drag = b; b.classList.add('drag');
       window.addEventListener('pointermove', move, {passive: false});
       window.addEventListener('pointerup', stop); window.addEventListener('pointercancel', stop);
       window.addEventListener('touchmove', tm, {passive: false});
     }, 220);
-  });
-  tools.addEventListener('pointerup', e => { if (drag) stop(); else if (hold) { clearTimeout(hold); hold = null; } });
+  };
+  const onUp = e => { if (!TB_EDIT) return; if (drag) stop(); else if (hold) { clearTimeout(hold); hold = null; } };
+  tools.addEventListener('pointerdown', onDown);
+  tools.addEventListener('pointerup', onUp);
   done.onclick = close;
 }
 
