@@ -1,0 +1,74 @@
+name: Video del teclado
+
+# Graba la pantalla del emulador (con el teclado de Android de verdad) mientras el flujo
+# abre la nota, abre el panel, cambia colores y sigue escribiendo. Deja el mp4 en la rama
+# video, junto con las capturas de los mismos pasos.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  video:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Codigo
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: APK de prueba
+        uses: actions/checkout@v5
+        with:
+          ref: apk-prueba
+          path: apkrama
+          persist-credentials: false
+
+      - name: Instalar Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Emulador, grabacion y capturas
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 1200
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r apkrama/notas-prueba.apk
+            adb shell settings put secure show_ime_with_hard_keyboard 1
+            mkdir -p video
+            adb shell screenrecord --bit-rate 6000000 --time-limit 240 /sdcard/video.mp4 &
+            sleep 3
+            cd video
+            maestro test ../flujos/video-teclado.yaml || true
+            cd ..
+            sleep 2
+            adb shell pkill -INT screenrecord || true
+            sleep 3
+            adb pull /sdcard/video.mp4 video/video.mp4 || true
+            ls -l video
+
+      - name: Dejar el video en la rama video
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          rm -rf "$RUNNER_TEMP/rama" && mkdir -p "$RUNNER_TEMP/rama"
+          cp video/*.mp4 "$RUNNER_TEMP/rama/" 2>/dev/null || true
+          cp video/*.png "$RUNNER_TEMP/rama/" 2>/dev/null || true
+          printf 'Video del teclado, corrida %s.\n' "$GITHUB_RUN_ID" > "$RUNNER_TEMP/rama/LEEME.txt"
+          cd "$RUNNER_TEMP/rama"
+          git init -q -b video
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Video del teclado"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" video

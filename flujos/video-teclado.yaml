@@ -1,0 +1,46 @@
+# Recorrido para el video del teclado: nota abierta, teclado arriba, panel pegado encima,
+# un color con el teclado puesto, y seguir escribiendo sin que la nota salte.
+appId: com.toby.notas.prueba
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Contraseña"
+    timeout: 90000
+- tapOn: "Contraseña"
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- tapOn:
+    text: "Contraseña"
+    index: 1
+    optional: true
+- inputText: "ClavePrueba2026"
+- tapOn: "Desbloquear"
+- extendedWaitUntil:
+    visible: "Carpetas|Notas"
+    timeout: 60000
+- tapOn:
+    text: "Nueva nota"
+    optional: true
+- inputText: "Prueba del teclado"
+- tapOn:
+    point: "50%,32%"
+- inputText: "Escribo esta linea para ver el teclado."
+- pressKey: Enter
+- inputText: "Y esta otra linea mas abajo."
+- pressKey: Enter
+- inputText: "Y una tercera."
+- takeScreenshot: v01-nota-con-teclado
+- tapOn:
+    point: "50%,40%"
+- takeScreenshot: v02-teclado-arriba
+- tapOn: "Formato"
+- takeScreenshot: v03-panel-encima-del-teclado
+- tapOn: "Letra Azul"
+- takeScreenshot: v04-color-con-teclado
+- tapOn: "Fondo Amarillo"
+- takeScreenshot: v05-fondo-con-teclado
+- tapOn: "Cerrar"
+- takeScreenshot: v06-panel-cerrado
+- inputText: " Sigo escribiendo sin que salte."
+- takeScreenshot: v07-sigue-escribiendo
