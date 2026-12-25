@@ -1880,14 +1880,14 @@ function fmtPanel() {
   w.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { exec('formatBlock', b.dataset.h); markFmt(); });
   w.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { await runTool(b.dataset.k); markFmt(); });
   /* Color de la letra: pinta lo seleccionado. */
-  w.querySelectorAll('#fL i').forEach(x => x.onclick = () => { setTextColor(x.dataset.c === 'n' ? null : x.dataset.c); w.remove(); toast('Color de la letra'); });
+  w.querySelectorAll('#fL i').forEach(x => x.onclick = () => { setTextColor(x.dataset.c === 'n' ? null : x.dataset.c); markFmt(); toast('Color de la letra'); });
   /* Color del fondo: el recuadro del parrafo, como el de "Cordura". */
-  w.querySelectorAll('#fB i').forEach(x => x.onclick = () => { setBlockColor(x.dataset.c); w.remove(); toast('Color del fondo'); });
+  w.querySelectorAll('#fB i').forEach(x => x.onclick = () => { setBlockColor(x.dataset.c); markFmt(); toast('Color del fondo'); });
   /* Resaltador: marca por encima de lo seleccionado y no queda armado. */
   w.querySelectorAll('#fH i').forEach(x => x.onclick = () => {
     if (x.dataset.c === 'n') setHighlight(null);
     else { try { localStorage.setItem('hl.last', x.dataset.c); } catch (e) {} setHighlight(x.dataset.c); }
-    S_HL.mode = null; S_HL.sticky = false; w.remove(); toast('Resaltado');
+    S_HL.mode = null; S_HL.sticky = false; markFmt(); toast('Resaltado');
   });
   w.querySelector('[data-more]').onclick = () => { w.remove(); toolsSheet(); };
   markFmt();
@@ -2068,7 +2068,22 @@ function exec(c, v) {
   const guardada = (SEL_PANEL && doc().contains(SEL_PANEL.commonAncestorContainer)) ? SEL_PANEL
     : (SEL_LAST && !SEL_LAST.collapsed && Date.now() - SEL_LAST_T < 600000 && doc().contains(SEL_LAST.commonAncestorContainer) ? SEL_LAST : null);
   if ((!s || !s.rangeCount || s.isCollapsed || !doc().contains(s.getRangeAt(0).commonAncestorContainer)) && guardada) { s.removeAllRanges(); s.addRange(guardada.cloneRange()); }
-  document.execCommand('styleWithCSS', false, true); document.execCommand(c, false, v); onEdit();
+  /* Con el cursor solo, negrita, cursiva, subrayado y tachado se aplican al parrafo entero
+     (Toby, 2026-12-25): asi el resultado se ve al toque, como los colores. Despues el cursor
+     vuelve donde estaba. */
+  let volver = null;
+  if (/^(bold|italic|underline|strikeThrough)$/.test(c) && s && s.rangeCount && s.isCollapsed) {
+    const blk = blockOfNode(s.anchorNode);
+    if (blk && blk.textContent.trim()) {
+      volver = { n: s.anchorNode, o: s.anchorOffset };
+      const r = document.createRange(); r.selectNodeContents(blk); s.removeAllRanges(); s.addRange(r);
+    }
+  }
+  document.execCommand('styleWithCSS', false, true); document.execCommand(c, false, v);
+  if (volver && volver.n && doc().contains(volver.n)) {
+    try { const r2 = document.createRange(); r2.setStart(volver.n, volver.o); r2.collapse(true); s.removeAllRanges(); s.addRange(r2); } catch (e) {}
+  }
+  onEdit();
 }
 /* ---------- Rango recordado ----------
    El WebView de Android pierde o colapsa la seleccion cuando se toca el panel
@@ -2156,27 +2171,12 @@ function inkRange() {
   if (!r && SEL_LAST && !SEL_LAST.collapsed && Date.now() - SEL_LAST_T < 600000 && doc().contains(SEL_LAST.commonAncestorContainer)) r = SEL_LAST.cloneRange();
   return r && !r.collapsed ? r : null;
 }
-/* Sin seleccion no se queda en nada (Toby, 2026-12-25): se pinta la palabra donde esta
-   el cursor y, si tampoco hay palabra, se avisa. */
-function wordRange() {
-  const s = getSelection(); if (!s || !s.rangeCount) return null;
-  const r = s.getRangeAt(0);
-  if (!r.collapsed) return r.cloneRange();
-  if (!doc().contains(r.startContainer)) return null;
-  let n = r.startContainer, o = r.startOffset;
-  if (n.nodeType !== 3) {
-    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let f = null;
-    while (w.nextNode()) { f = w.currentNode; break; }
-    if (!f) return null; n = f; o = 0;
-  }
-  const txt = n.nodeValue || '';
-  if (!/\S/.test(txt)) return null;
-  let a = o, b = o;
-  while (a > 0 && /\S/.test(txt[a - 1])) a--;
-  while (b < txt.length && /\S/.test(txt[b])) b++;
-  if (a === b) { let i = o; while (i > 0 && /\s/.test(txt[i - 1])) i--; if (!i) return null; a = i; while (a > 0 && /\S/.test(txt[a - 1])) a--; b = i; }
-  if (a === b) return null;
-  const nr = document.createRange(); nr.setStart(n, a); nr.setEnd(n, b); return nr;
+/* El parrafo donde esta el cursor. Si el ultimo toque fue fuera de la nota (el titulo,
+   por ejemplo), se usa el ultimo sitio tocado dentro de ella: asi no sale el aviso de
+   "toca primero el parrafo" por haber rozado otra cosa. */
+function paraBlock() {
+  const live = selLive();
+  return blockOfNode((live && live.startContainer) || (SEL_PANEL && SEL_PANEL.startContainer) || (SEL_LAST && SEL_LAST.startContainer));
 }
 /* Pintar no mueve la pantalla: se guarda y se devuelve el desplazamiento. */
 function keepScroll(fn) {
@@ -2184,9 +2184,19 @@ function keepScroll(fn) {
   try { return fn(); } finally { if (sc) { sc.scrollTop = t; requestAnimationFrame(() => { if (sc) sc.scrollTop = t; }); } }
 }
 function setTextColor(color) {
-  const r = inkRange() || wordRange();
-  if (!r) { toast('Selecciona el texto primero'); return; }
-  keepScroll(() => paintRange(r, color, 'color')); onEdit(); markColors(); markActive();
+  /* Con seleccion, solo la seleccion. Sin seleccion, el parrafo entero (Toby, 2026-12-25). */
+  const r = inkRange();
+  if (r) { keepScroll(() => paintRange(r, color, 'color')); onEdit(); markColors(); markActive(); return; }
+  const blk = paraBlock();
+  if (!blk) { toast('Toca el texto de la nota'); return; }
+  keepScroll(() => {
+    if (color) blk.style.color = color;
+    else {
+      blk.style.removeProperty('color');
+      blk.querySelectorAll('span[style],font[color]').forEach(e => { e.style.removeProperty('color'); if (e.tagName === 'FONT') e.removeAttribute('color'); if ((e.tagName === 'SPAN' && !e.getAttribute('style')) || e.tagName === 'FONT') e.replaceWith(...e.childNodes); });
+    }
+  });
+  onEdit(); markColors(); markActive();
 }
 function flattenBg() {
   /* Un resaltado nuevo encima de uno viejo quedaba anidado (color viejo afuera, nuevo adentro).
@@ -2201,8 +2211,12 @@ function setHighlight(color) {
   /* El resaltador solo pinta el fondo. Antes ademas ponia la tinta (negro o blanco) para
      asegurar el contraste, y eso pisaba el color de la letra que el usuario hubiera elegido
      (Toby, 2026-12-25: cada opcion hace solo lo suyo). */
-  const r = inkRange() || wordRange();
-  if (!r) { toast('Selecciona el texto primero'); return; }
+  let r = inkRange();
+  if (!r) {
+    const blk = paraBlock();
+    if (!blk) { toast('Toca el texto de la nota'); return; }
+    r = document.createRange(); r.selectNodeContents(blk);
+  }
   keepScroll(() => paintRange(r, color, 'backgroundColor'));
   S_HL.t = Date.now();
   flattenBg(); onEdit(); markColors(); markActive();
@@ -2456,7 +2470,7 @@ async function runTool(k) {
 function blockOfCaret() { const sel = getSelection(); if (!sel.rangeCount) return null; const a = sel.anchorNode; if (!a || !doc().contains(a)) return null; let el = a.nodeType === 1 ? a : a.parentElement; while (el && el.parentElement && el.parentElement !== doc()) el = el.parentElement; return el && el.parentElement === doc() ? el : null; }
 function setBlockColor(c) { keepScroll(() => setBlockColor0(c)); }
 function setBlockColor0(c) {
-  let el = blockOfCaret(); if (!el) { toast('Toca primero el párrafo'); return; }
+  let el = blockOfCaret() || paraBlock(); if (!el) { toast('Toca el texto de la nota'); return; }
   if (el.classList.contains('bgb')) {
     if (c === 'n') { const p = document.createElement('p'); p.innerHTML = '<br>'; el.replaceWith(...el.childNodes, p); onEdit(); return; }
     el.dataset.c = c; onEdit(); return;
