@@ -1710,6 +1710,9 @@ const hlPick = () => PAL.map(p => p.bg[isDark() ? 1 : 0]);
 function fgForHl(hex) { const p = PAL.find(x => x.bg[0] === hex || x.bg[1] === hex); return p ? (isDark() ? '#f5f5f7' : '#1c1c1e') : inkOn(hex); }
 function fixHlContrast() {
   doc().querySelectorAll('[style*="background"]').forEach(el => {
+    /* Si la letra tiene color propio, manda el: aqui solo se corrige la que viene por
+       defecto y no se lee sobre su fondo. */
+    if (el.style && el.style.color) return;
     const cs = getComputedStyle(el); const bg = rgb2hex(cs.backgroundColor);
     if (!/^#[0-9a-f]{6}$/.test(bg)) return;
     if (contrastOf(rgb2hex(cs.color), bg) >= 4.5) return;
@@ -2173,10 +2176,13 @@ function flattenBg() {
   [...doc().querySelectorAll('span')].forEach(sp => { if (!sp.getAttribute('style')) { const pa = sp.parentNode; while (sp.firstChild) pa.insertBefore(sp.firstChild, sp); pa.removeChild(sp); } });
 }
 function setHighlight(color) {
-  const r = inkRange(); const fg = color ? fgForHl(color) : null;
-  if (r) { paintRange(r, color, 'backgroundColor', fg); flattenBg(); onEdit(); markColors(); markActive(); return; }
+  /* El resaltador solo pinta el fondo. Antes ademas ponia la tinta (negro o blanco) para
+     asegurar el contraste, y eso pisaba el color de la letra que el usuario hubiera elegido
+     (Toby, 2026-12-25: cada opcion hace solo lo suyo). */
+  const r = inkRange();
+  if (r) { paintRange(r, color, 'backgroundColor'); flattenBg(); onEdit(); markColors(); markActive(); return; }
   S_HL.mode = color || null; S_HL.t = Date.now();
-  if (color) { exec('hiliteColor', color); exec('foreColor', fg); }
+  if (color) { exec('hiliteColor', color); }
   else { const s = getSelection(); if (s && !s.isCollapsed) exec('hiliteColor', 'transparent'); }
   flattenBg(); onEdit(); markColors(); markActive();
 }
