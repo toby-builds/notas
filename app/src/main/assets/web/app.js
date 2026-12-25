@@ -2274,6 +2274,27 @@ function paraBlock() {
   if (!b && LAST_BLK && doc().contains(LAST_BLK)) b = LAST_BLK;
   return b || null;
 }
+/* La palabra que hay bajo el cursor, para aplicar donde el esta y no al parrafo entero. */
+function wordRange() {
+  const s = getSelection(); if (!s || !s.rangeCount) return null;
+  const r = s.getRangeAt(0);
+  if (!r.collapsed) return r.cloneRange();
+  if (!doc().contains(r.startContainer)) return null;
+  let n = r.startContainer, o = r.startOffset;
+  if (n.nodeType !== 3) {
+    const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let f = null;
+    while (w.nextNode()) { f = w.currentNode; break; }
+    if (!f) return null; n = f; o = 0;
+  }
+  const txt = n.nodeValue || '';
+  if (!/\S/.test(txt)) return null;
+  let a = o, b = o;
+  while (a > 0 && /\S/.test(txt[a - 1])) a--;
+  while (b < txt.length && /\S/.test(txt[b])) b++;
+  if (a === b) { let i = o; while (i > 0 && /\s/.test(txt[i - 1])) i--; if (!i) return null; a = i; while (a > 0 && /\S/.test(txt[a - 1])) a--; b = i; }
+  if (a === b) return null;
+  const nr = document.createRange(); nr.setStart(n, a); nr.setEnd(n, b); return nr;
+}
 /* La seleccion se guarda como posiciones de texto dentro del parrafo, no como un rango:
    un rango se invalida en cuanto se pinta algo, y entonces el segundo color caia al
    parrafo entero (Toby, 2026-12-25). Con las posiciones se puede reconstruir el rango
@@ -2335,8 +2356,19 @@ function setTextColor(color) {
       const antes = doc().innerHTML;
       if (color) exec('foreColor', color);
       if (doc().innerHTML === antes) paintRange(r, color, 'color');
-      SEL_ANCHOR = anchorFromSelection();
     });
+    /* Se quita el resaltado de la seleccion: el resultado tiene que verse limpio, y el
+       teclado no vuelve a salir mientras el panel este abierto (Toby, 2026-12-25). */
+    SEL_ANCHOR = anchorFromSelection() || SEL_ANCHOR;
+    try { getSelection().removeAllRanges(); } catch (e) {}
+    if (document.getElementById('fmtcard')) hideKeyboard();
+    onEdit(); markColors(); markActive(); return;
+  }
+  const wr = wordRange();
+  if (wr) {
+    keepScroll(() => paintRange(wr, color, 'color'));
+    try { getSelection().removeAllRanges(); } catch (e) {}
+    if (document.getElementById('fmtcard')) hideKeyboard();
     onEdit(); markColors(); markActive(); return;
   }
   const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
@@ -2370,14 +2402,20 @@ function setHighlight(color) {
       const antes = doc().innerHTML;
       if (color) exec('hiliteColor', color);
       if (doc().innerHTML === antes) paintRange(r, color, 'backgroundColor');
-      SEL_ANCHOR = anchorFromSelection();
     });
+    SEL_ANCHOR = anchorFromSelection() || SEL_ANCHOR;
+    try { getSelection().removeAllRanges(); } catch (e) {}
+    if (document.getElementById('fmtcard')) hideKeyboard();
     S_HL.t = Date.now(); flattenBg(); onEdit(); markColors(); markActive(); return;
   }
   {
-    const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
-    if (!blk) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
-    r = document.createRange(); r.selectNodeContents(blk);
+    const wr = wordRange();
+    if (wr) r = wr;
+    else {
+      const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
+      if (!blk) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
+      r = document.createRange(); r.selectNodeContents(blk);
+    }
   }
   keepScroll(() => paintRange(r, color, 'backgroundColor'));
   S_HL.t = Date.now();
@@ -2630,7 +2668,7 @@ async function runTool(k) {
   markActive();
 }
 function blockOfCaret() { const sel = getSelection(); if (!sel.rangeCount) return null; const a = sel.anchorNode; if (!a || !doc().contains(a)) return null; let el = a.nodeType === 1 ? a : a.parentElement; while (el && el.parentElement && el.parentElement !== doc()) el = el.parentElement; return el && el.parentElement === doc() ? el : null; }
-function setBlockColor(c) { keepScroll(() => setBlockColor0(c)); }
+function setBlockColor(c) { keepScroll(() => setBlockColor0(c)); try { getSelection().removeAllRanges(); } catch (e) {} if (document.getElementById('fmtcard')) hideKeyboard(); }
 function setBlockColor0(c) {
   let el = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : (blockOfCaret() || paraBlock()); if (!el) { toast('Toca el texto de la nota y vuelve a tocar el color'); return; }
   if (el.classList.contains('bgb')) {
@@ -2997,6 +3035,8 @@ else if (bioOn()) setTimeout(() => { if (!KEY) bioLogin(); }, 1200);
 function selText() { const sel = getSelection(); if (!sel || sel.isCollapsed || !sel.rangeCount) return ''; const d = $('#doc'); const r = sel.getRangeAt(0); if (!d || !d.contains(r.commonAncestorContainer)) return ''; return sel.toString().replace(/\u00a0/g, ' ').trim(); }
 function selUpdate() { const b = $('#selbar'); if (!b) return; if (TB_EDIT) { b.classList.add('hidden'); return; } const on = S.view === 'editor' && !!selText(); b.classList.toggle('hidden', !on); const t = $('#tools'); if (t) t.classList.toggle('hidden', on); }
 document.addEventListener('selectionchange', () => { selTrack(); selUpdate(); trackBlock(); });
+/* Si toca otra parte del texto, lo marcado antes se va y el ancla pasa a ser lo nuevo. */
+doc().addEventListener('pointerup', () => { const s = getSelection(); if (s && s.rangeCount) SEL_ANCHOR = anchorFromSelection(); });
 (() => { const b = $('#sharesel'); if (!b) return; for (const x of [b, $('#delsel'), $('#colorsel'), $('#marksel'), $('#selb'), $('#seli'), $('#selu')]) { if (!x) continue; x.addEventListener('pointerdown', e => e.preventDefault()); x.addEventListener('mousedown', e => e.preventDefault()); }
   for (const [id, k] of [['#selb', 'B'], ['#seli', 'I'], ['#selu', 'U']]) { const el = $(id); if (el) el.onclick = () => runTool(k); }
   $('#colorsel').onclick = () => fmtPanel('color'); $('#marksel').onclick = () => fmtPanel('color');
