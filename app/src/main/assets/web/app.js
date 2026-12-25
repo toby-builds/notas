@@ -1867,11 +1867,9 @@ function fmtPanel(modo) {
   /* El parrafo queda fijado al abrir: lo que se pinte despues va ahi aunque el teclado
      se cierre y el WebView suelte la seleccion. */
   PANEL_BLK = paraBlock();
-  const sc0 = document.getElementById('edscroll'); const top0 = sc0 ? sc0.scrollTop : 0;
-  keepScroll(() => hideKeyboard());
-  /* Al cerrarse el teclado el WebView reacomoda la vista un poco despues: se vuelve a
-     dejar el texto donde estaba para que el panel no "salte" (Toby, 2026-12-25). */
-  if (sc0) [60, 220, 520].forEach(ms => setTimeout(() => { if (sc0) sc0.scrollTop = top0; }, ms));
+  /* El teclado NO se cierra: el panel se pega encima de el y la nota se corre lo justo para
+     que la linea que se esta tocando quede a la vista (Toby, 2026-12-25). */
+  [0, 60, 220, 520].forEach(ms => setTimeout(keepLineVisible, ms));
   document.querySelectorAll('#fmtcard').forEach(e => e.remove());
   closeMenus();
   const nm = Object.fromEntries(TOOLS);
@@ -1900,11 +1898,15 @@ function fmtPanel(modo) {
       '<div class="fseg">' + ['bullet', 'num', 'check'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
       '<div class="fseg">' + ['outdent', 'indent'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
       '<div class="fseg">' + ['quote', 'link'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+    '</div>' +
+    '<div class="frow fm">' +
+      '<div class="fseg">' + ['img', 'table', 'date'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+      '<div class="fseg">' + ['hr', 'fold', 'tags'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
     '</div>') +
     ('<div class="fcol"><span class="fcap">COLOR DE LA LETRA</span><div class="fsw" id="fL">' + swLetra + '</div></div>' +
     '<div class="fcol"><span class="fcap">COLOR DEL FONDO</span><div class="fsw" id="fB">' + swFondo + '</div></div>' +
     '<div class="fcol"><span class="fcap">RESALTADOR</span><div class="fsw" id="fH">' + swRes + '</div></div>') +
-    '<button class="fmore" data-more="1">M\u00e1s herramientas</button>';
+    '';
   document.body.appendChild(w);
   w.onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); };
   w.querySelector('[data-x]').onclick = () => w.remove();
@@ -1920,7 +1922,6 @@ function fmtPanel(modo) {
     else { try { localStorage.setItem('hl.last', x.dataset.c); } catch (e) {} setHighlight(x.dataset.c); }
     S_HL.mode = null; S_HL.sticky = false; markFmt(); toast('Resaltado');
   });
-  w.querySelector('[data-more]').onclick = () => { w.remove(); toolsSheet(); };
   markFmt();
 }
 /* Pinta en el panel lo que ya esta puesto donde esta el cursor. */
@@ -2253,6 +2254,18 @@ function paraBlock() {
   if (!b && SEL_LAST) b = blockOfNode(SEL_LAST.startContainer);
   if (!b && LAST_BLK && doc().contains(LAST_BLK)) b = LAST_BLK;
   return b || null;
+}
+/* Deja la linea que se esta tocando justo por encima del panel, sin mover nada si ya se ve. */
+function keepLineVisible() {
+  const card = document.getElementById('fmtcard'); const sc = document.getElementById('edscroll');
+  if (!card || !sc) return;
+  const caja = card.getBoundingClientRect();
+  const blk = (PANEL_BLK && doc().contains(PANEL_BLK)) ? PANEL_BLK : paraBlock();
+  if (!blk) return;
+  const r = blk.getBoundingClientRect();
+  const limite = caja.top - 12;
+  if (r.bottom > limite) sc.scrollTop += (r.bottom - limite);
+  else if (r.top < 60) sc.scrollTop -= (60 - r.top);
 }
 /* El teclado tapa la nota mientras el panel esta abierto: se cierra al abrirlo. */
 function hideKeyboard() {
