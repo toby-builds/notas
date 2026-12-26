@@ -1722,13 +1722,13 @@ const TOOLS = [
   ['indent', 'Sangría'], ['outdent', 'Sangría francesa'], ['br', 'Insertar salto de línea'],
   ['moveup', 'Mover la lista hacia arriba'], ['movedown', 'Mover la lista hacia abajo'],
   ['align', 'Alinear texto'], ['fold', 'Sección plegable'], ['quote', 'Cita'], ['code', 'Código'],
-  ['codeblock', 'Bloque de código'], ['link', 'Link'], ['notelink', 'Enlace a una nota'],
+  ['codeblock', 'Bloque de código'], ['link', 'Link'], ['pastefmt', 'Pegar con formato'], ['notelink', 'Enlace a una nota'],
   ['hr', 'Insertar divisor'], ['pagebreak', 'Salto de página'],
   ['sub', 'Subscript'], ['sup', 'Superscript'], ['clear', 'Quitar formato'],
   /* Nuestras herramientas que UpNote no tiene: van al final del orden. */
   ['att', 'Adjuntar'], ['cam', 'Cámara'], ['scan', 'Escanear documento'], ['clip', 'Archivo'],
   ['table', 'Tabla'], ['emoji', 'Emoji'], ['bg', 'Fondo del párrafo'], ['fixed', 'Bloque fijo'],
-  ['rec', 'Grabar audio'], ['pastefmt', 'Pegar con formato']
+  ['rec', 'Grabar audio']
 ];
 /* Paleta unica para color de texto y resaltador. Cada valor esta comprobado:
    el texto pasa 4.5:1 sobre el fondo de su tema y cada resaltado lleva una tinta con 4.5:1 o mas. */
