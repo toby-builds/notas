@@ -1715,14 +1715,14 @@ const ICONS = {
   pastefmt: '<svg viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/><path d="M9.5 3.5V2.2h5v1.3"/></svg>',
 };
 const TOOLS = [
-  ['plus', 'Agregar'], ['slash', 'Menú'], ['undo', 'Deshacer'], ['check', 'Lista de comprobación'],
+  ['plus', 'Agregar'], ['slash', 'Menú'], ['pastefmt', 'Pegar con formato'], ['undo', 'Deshacer'], ['check', 'Lista de comprobación'],
   ['img', 'Imagen'], ['H', 'Encabezado'], ['redo', 'Rehacer'], ['brush', 'Color del texto'],
   ['mark', 'Resaltar'], ['tags', 'Etiquetas'], ['date', 'Insertar la fecha'], ['B', 'Negrita'],
   ['I', 'Itálica'], ['U', 'Subrayado'], ['S', 'Tachado'], ['bullet', 'Viñetas'], ['num', 'Lista numérica'],
   ['indent', 'Sangría'], ['outdent', 'Sangría francesa'], ['br', 'Insertar salto de línea'],
   ['moveup', 'Mover la lista hacia arriba'], ['movedown', 'Mover la lista hacia abajo'],
   ['align', 'Alinear texto'], ['fold', 'Sección plegable'], ['quote', 'Cita'], ['code', 'Código'],
-  ['codeblock', 'Bloque de código'], ['link', 'Link'], ['pastefmt', 'Pegar con formato'], ['notelink', 'Enlace a una nota'],
+  ['codeblock', 'Bloque de código'], ['link', 'Link'], ['notelink', 'Enlace a una nota'],
   ['hr', 'Insertar divisor'], ['pagebreak', 'Salto de página'],
   ['sub', 'Subscript'], ['sup', 'Superscript'], ['clear', 'Quitar formato'],
   /* Nuestras herramientas que UpNote no tiene: van al final del orden. */
