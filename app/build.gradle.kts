@@ -27,8 +27,8 @@ android {
         applicationId = "com.toby.notas.prueba"
         minSdk = 24
         targetSdk = 34
-        versionCode = 104
-        versionName = "0.104"
+        versionCode = 105
+        versionName = "0.105"
     }
 
     // La llave buena no vive en este repositorio: el workflow la deja en

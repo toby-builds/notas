@@ -1711,7 +1711,8 @@ const ICONS = {
   hr: '<svg viewBox="0 0 24 24"><path d="M4 12h16"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="20" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>',
   fold: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M8.5 10l3.5 3.5 3.5-3.5"/></svg>',
   fixed: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M7.5 9.5h9M7.5 14h6"/></svg>',
-  cfg: '<svg viewBox="0 0 24 24"><path d="M3.5 6.5h5.5M13 6.5h7.5M3.5 12h9.5M17 12h3.5M3.5 17.5h5.5M13 17.5h7.5"/><circle cx="11" cy="6.5" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="11" cy="17.5" r="2.2"/></svg>'
+  cfg: '<svg viewBox="0 0 24 24"><path d="M3.5 6.5h5.5M13 6.5h7.5M3.5 12h9.5M17 12h3.5M3.5 17.5h5.5M13 17.5h7.5"/><circle cx="11" cy="6.5" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="11" cy="17.5" r="2.2"/></svg>',
+  pastefmt: '<svg viewBox="0 0 24 24"><rect x="5.5" y="3.5" width="13" height="17" rx="2.5"/><path d="M9 8.5h6M9 12h6M9 15.5h3.5"/><path d="M9.5 3.5V2.2h5v1.3"/></svg>',
 };
 const TOOLS = [
   ['plus', 'Agregar'], ['slash', 'Menú'], ['undo', 'Deshacer'], ['check', 'Lista de comprobación'],
@@ -1727,7 +1728,7 @@ const TOOLS = [
   /* Nuestras herramientas que UpNote no tiene: van al final del orden. */
   ['att', 'Adjuntar'], ['cam', 'Cámara'], ['scan', 'Escanear documento'], ['clip', 'Archivo'],
   ['table', 'Tabla'], ['emoji', 'Emoji'], ['bg', 'Fondo del párrafo'], ['fixed', 'Bloque fijo'],
-  ['rec', 'Grabar audio']
+  ['rec', 'Grabar audio'], ['pastefmt', 'Pegar con formato']
 ];
 /* Paleta unica para color de texto y resaltador. Cada valor esta comprobado:
    el texto pasa 4.5:1 sobre el fondo de su tema y cada resaltado lleva una tinta con 4.5:1 o mas. */
@@ -1966,7 +1967,7 @@ function fmtPanel(modo) {
       '<div class="frow fm">' +
         '<div class="fseg">' + ['bullet', 'num', 'check'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
         '<div class="fseg">' + ['outdent', 'indent'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
-        '<div class="fseg">' + ['quote', 'link'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
+        '<div class="fseg">' + ['quote', 'link', 'pastefmt'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
       '</div>' +
       '<div class="frow fm">' +
         '<div class="fseg">' + ['img', 'table', 'date'].map(k => `<button data-k="${k}" aria-label="${esc(nm[k] || k)}">${ICONS[k]}</button>`).join('') + '</div>' +
@@ -2638,6 +2639,15 @@ function htmlPegado(src) {
       }
       if (t === 'PRE') e.className = 'cb';
       copia(n, e);
+      /* Muchas paginas no marcan la negrita con <b> sino con estilo. Se traduce a
+         la etiqueta que la nota entiende, sin copiar el estilo. */
+      const estilo = (n.getAttribute && n.getAttribute('style')) || '';
+      if (estilo && e.textContent.trim() && !/^(b|i|s)$/.test(et)) {
+        const envuelve = tag => { const w = document.createElement(tag); while (e.firstChild) w.appendChild(e.firstChild); e.appendChild(w); };
+        if (/text-decoration[^;]*line-through/i.test(estilo)) envuelve('s');
+        if (/font-style\s*:\s*italic/i.test(estilo)) envuelve('i');
+        if (/font-weight\s*:\s*(bold|bolder|[6-9]00)/i.test(estilo)) envuelve('b');
+      }
       if ((et === 'p' || et === 'div') && !e.textContent.trim() && !e.querySelector('br')) continue;
       if (!e.textContent.trim() && !e.querySelector('br,hr,td,th,li,pre,table')) continue;
       destino.appendChild(e);
@@ -2671,22 +2681,50 @@ function pegarBloques(html) {
   sel.removeAllRanges(); sel.addRange(r);
 }
 
-doc().addEventListener('paste', e => {
-  const dt = e.clipboardData;
-  const t = ((dt && dt.getData('text/plain')) || '').trim();
-  const crudo = dt ? (dt.getData('text/html') || '') : '';
-  e.preventDefault();
+/* Meter en la nota un HTML que ya viene del portapapeles. Devuelve si entro. */
+function pegarHtml(crudo) {
   const limpio = crudo ? htmlPegado(crudo) : '';
   if (limpio && /<(p|h[1-6]|ul|ol|blockquote|pre|table)\b/i.test(limpio)) {
     pegarBloques(limpio); decorate(); onEdit();
-    return;
+    return true;
   }
   if (limpio && /<(a|b|i|u|s)\b/i.test(limpio)) {
     doc().focus();
     document.execCommand('insertHTML', false, limpio);
     decorate(); onEdit();
-    return;
+    return true;
   }
+  return false;
+}
+/* El portapapeles con formato. En la app Android el evento de pegar entrega solo
+   texto pelado: el puente de la app (portapapelesHtml) si trae el HTML. En el
+   navegador se lee con navigator.clipboard.read(), que pide el toque del usuario. */
+async function leerPortapapelesHtml() {
+  try { if (window.AndroidBridge && AndroidBridge.portapapelesHtml) { const h = AndroidBridge.portapapelesHtml(); if (h && String(h).length) return String(h); } } catch (e) {}
+  try {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      const items = await navigator.clipboard.read();
+      for (const it of items) {
+        if (it.types && it.types.indexOf('text/html') >= 0) { const b = await it.getType('text/html'); return await b.text(); }
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+/* Boton "Pegar con formato": nunca pega texto pelado en silencio; si el
+   portapapeles no trae formato, lo dice y no toca la nota. */
+async function pegarConFormato() {
+  let crudo = '';
+  try { crudo = await leerPortapapelesHtml(); } catch (e) { crudo = ''; }
+  if (!crudo) { toast('El portapapeles no trae formato'); return; }
+  if (!pegarHtml(crudo)) { toast('Lo copiado no trae formato'); return; }
+}
+doc().addEventListener('paste', e => {
+  const dt = e.clipboardData;
+  const t = ((dt && dt.getData('text/plain')) || '').trim();
+  const crudo = dt ? (dt.getData('text/html') || '') : '';
+  e.preventDefault();
+  if (pegarHtml(crudo)) return;
   if (/^https?:\/\/\S+$/i.test(t)) { const d = document.createElement('div'); d.innerHTML = cardHtml(t, ''); const card = insertBlock(d.firstChild); if (card) fillCard(card); }
   else document.execCommand('insertText', false, t);
   onEdit();
@@ -2802,6 +2840,7 @@ async function runTool(k) {
   if (k === 'slash') { toolsSheet(); return; }
   if (k === 'rec') { $('#micbtn').click(); return; }
   if (k === 'tags') { await editTags(); return; }
+  if (k === 'pastefmt') { await pegarConFormato(); return; }
   if (k === 'date') { doc().focus(); document.execCommand('insertText', false, new Date().toLocaleDateString('es', {day: 'numeric', month: 'long', year: 'numeric'})); onEdit(); return; }
   if (k === 'U') { exec('underline'); return; }
   if (k === 'S') { exec('strikeThrough'); return; }

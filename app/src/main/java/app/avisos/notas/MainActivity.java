@@ -315,6 +315,41 @@ public class MainActivity extends android.app.Activity {
     }
 
     class Bridge {
+        /* El HTML del portapapeles, para el boton "Pegar con formato": dentro del
+           WebView el evento de pegar solo entrega texto pelado, pero el portapapeles
+           si trae el HTML cuando se copio de una pagina. Se lee en el hilo de la
+           pantalla, que es donde Android deja leer el portapapeles. */
+        @android.webkit.JavascriptInterface
+        public java.lang.String portapapelesHtml() {
+            final java.lang.String[] res = new java.lang.String[]{""};
+            final java.util.concurrent.CountDownLatch hecho = new java.util.concurrent.CountDownLatch(1);
+            app.avisos.notas.MainActivity.this.runOnUiThread(new java.lang.Runnable() {
+                @Override // java.lang.Runnable
+                public void run() {
+                    try {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) app.avisos.notas.MainActivity.this.getSystemService("clipboard");
+                        android.content.ClipData clip = cm == null ? null : cm.getPrimaryClip();
+                        if (clip != null) {
+                            for (int i = 0; i < clip.getItemCount(); i++) {
+                                java.lang.CharSequence h = clip.getItemAt(i).getHtmlText();
+                                if (h != null && h.length() > 0) {
+                                    res[0] = h.toString();
+                                    break;
+                                }
+                            }
+                        }
+                    } catch (java.lang.Throwable th) {
+                    }
+                    hecho.countDown();
+                }
+            });
+            try {
+                hecho.await(2, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (java.lang.InterruptedException unused) {
+            }
+            return res[0];
+        }
+
         @android.webkit.JavascriptInterface
         public void bars(java.lang.String str, java.lang.String str2) {
             int color;
