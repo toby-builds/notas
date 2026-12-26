@@ -2616,7 +2616,7 @@ $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preven
 function htmlPegado(src) {
   const ok = { P: 1, DIV: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, PRE: 1, CODE: 1, TABLE: 1, THEAD: 1, TBODY: 1, TFOOT: 1, TR: 1, TH: 1, TD: 1, BR: 1, HR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, STRIKE: 1, DEL: 1, SUB: 1, SUP: 1, A: 1, SPAN: 1 };
   const fuera = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, FORM: 1, INPUT: 1, BUTTON: 1, SELECT: 1, TEXTAREA: 1, SVG: 1, IMG: 1, VIDEO: 1, AUDIO: 1, LINK: 1, META: 1, NOSCRIPT: 1, TEMPLATE: 1, CANVAS: 1 };
-  const cambia = { STRONG: 'b', EM: 'i', STRIKE: 's', DEL: 's', INS: 'u' };
+  const cambia = { STRONG: 'b', EM: 'i', STRIKE: 's', DEL: 's', INS: 'u', TH: 'td' };
   const BLOCK = 'p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,table,pre,div,hr';
   const cuerpo = new DOMParser().parseFromString('<body>' + String(src) + '</body>', 'text/html').body;
   const copia = (nodo, destino) => {
@@ -2648,6 +2648,8 @@ function htmlPegado(src) {
         if (/font-style\s*:\s*italic/i.test(estilo)) envuelve('i');
         if (/font-weight\s*:\s*(bold|bolder|[6-9]00)/i.test(estilo)) envuelve('b');
       }
+      /* El texto de un encabezado de tabla va en negrita aunque no sea la primera fila. */
+      if (t === 'TH' && e.textContent.trim()) { const w = document.createElement('b'); while (e.firstChild) w.appendChild(e.firstChild); e.appendChild(w); }
       if ((et === 'p' || et === 'div') && !e.textContent.trim() && !e.querySelector('br')) continue;
       if (!e.textContent.trim() && !e.querySelector('br,hr,td,th,li,pre,table')) continue;
       destino.appendChild(e);
