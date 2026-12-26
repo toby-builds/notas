@@ -2627,6 +2627,7 @@ function htmlPegado(src) {
       if (fuera[t]) continue;
       if (!ok[t]) { copia(n, destino); continue; }
       if (t === 'DIV' && n.querySelector(BLOCK)) { copia(n, destino); continue; }
+      if (t === 'THEAD' || t === 'TBODY' || t === 'TFOOT') { copia(n, destino); continue; }
       const et = cambia[t] || (t === 'DIV' ? 'p' : t.toLowerCase());
       const e = document.createElement(et);
       if (t === 'A') {
@@ -2638,6 +2639,7 @@ function htmlPegado(src) {
         ['colspan', 'rowspan'].forEach(k => { const v = n.getAttribute(k); if (v && /^\d{1,2}$/.test(v)) e.setAttribute(k, v); });
       }
       if (t === 'PRE') e.className = 'cb';
+      if (t === 'TABLE') { const cols = Math.max.apply(null, Array.from(n.querySelectorAll('tr')).map(r => r.children.length).concat([0])); if (cols >= 4) e.style.minWidth = (cols * 100) + 'px'; }
       copia(n, e);
       /* Muchas paginas no marcan la negrita con <b> sino con estilo. Se traduce a
          la etiqueta que la nota entiende, sin copiar el estilo. */
