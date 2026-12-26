@@ -2607,9 +2607,86 @@ doc().addEventListener('keyup', () => setTimeout(tagSugerir, 0));
 document.addEventListener('pointerdown', e => { const w = document.getElementById('tagsug'); if (w && !e.target.closest('#tagsug')) w.remove(); }, true);
 $('#title').addEventListener('input', () => { titleFit(); onEdit(); });
 $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); setCaret(doc().firstElementChild || doc(), false); doc().focus(); } });
+
+/* Pegar con formato: lo copiado de una pagina entra con sus negritas, cursivas,
+   tachado, encabezados, listas, citas, codigo, tablas y enlaces. Se limpia con
+   lista blanca: fuera scripts, estilos, marcos, formularios e imagenes de fuera.
+   Lo que no este en la lista se queda como texto. */
+function htmlPegado(src) {
+  const ok = { P: 1, DIV: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, PRE: 1, CODE: 1, TABLE: 1, THEAD: 1, TBODY: 1, TFOOT: 1, TR: 1, TH: 1, TD: 1, BR: 1, HR: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, STRIKE: 1, DEL: 1, SUB: 1, SUP: 1, A: 1, SPAN: 1 };
+  const fuera = { SCRIPT: 1, STYLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, FORM: 1, INPUT: 1, BUTTON: 1, SELECT: 1, TEXTAREA: 1, SVG: 1, IMG: 1, VIDEO: 1, AUDIO: 1, LINK: 1, META: 1, NOSCRIPT: 1, TEMPLATE: 1, CANVAS: 1 };
+  const cambia = { STRONG: 'b', EM: 'i', STRIKE: 's', DEL: 's', INS: 'u' };
+  const BLOCK = 'p,ul,ol,h1,h2,h3,h4,h5,h6,blockquote,table,pre,div,hr';
+  const cuerpo = new DOMParser().parseFromString('<body>' + String(src) + '</body>', 'text/html').body;
+  const copia = (nodo, destino) => {
+    for (const n of Array.from(nodo.childNodes)) {
+      if (n.nodeType === 3) { const v = n.nodeValue; if (!v.trim() && v.indexOf('\n') >= 0) continue; destino.appendChild(document.createTextNode(v)); continue; }
+      if (n.nodeType !== 1) continue;
+      const t = n.tagName.toUpperCase();
+      if (fuera[t]) continue;
+      if (!ok[t]) { copia(n, destino); continue; }
+      if (t === 'DIV' && n.querySelector(BLOCK)) { copia(n, destino); continue; }
+      const et = cambia[t] || (t === 'DIV' ? 'p' : t.toLowerCase());
+      const e = document.createElement(et);
+      if (t === 'A') {
+        const h = (n.getAttribute('href') || '').trim();
+        if (/^(https?:|mailto:)/i.test(h)) e.setAttribute('href', h);
+        else { copia(n, destino); continue; }
+      }
+      if (t === 'TD' || t === 'TH') {
+        ['colspan', 'rowspan'].forEach(k => { const v = n.getAttribute(k); if (v && /^\d{1,2}$/.test(v)) e.setAttribute(k, v); });
+      }
+      if (t === 'PRE') e.className = 'cb';
+      copia(n, e);
+      if ((et === 'p' || et === 'div') && !e.textContent.trim() && !e.querySelector('br')) continue;
+      if (!e.textContent.trim() && !e.querySelector('br,hr,td,th,li,pre,table')) continue;
+      destino.appendChild(e);
+    }
+  };
+  const caja = document.createElement('div');
+  copia(cuerpo, caja);
+  return caja.innerHTML;
+}
+
+/* Pega los bloques como bloques de la nota: hermanos del bloque donde esta el
+   cursor, nunca dentro de una lista o de una tabla. Si el bloque esta vacio lo
+   ocupa; si no, van despues. Deja un parrafo al final para seguir escribiendo. */
+function pegarBloques(html) {
+  const d = doc(); d.focus();
+  const caja = document.createElement('div'); caja.innerHTML = html;
+  const nodos = Array.from(caja.childNodes).filter(n => n.nodeType === 1 || (n.nodeType === 3 && n.nodeValue.trim()));
+  if (!nodos.length) return;
+  const sel = getSelection();
+  let bloque = null;
+  if (sel.rangeCount && d.contains(sel.anchorNode)) { bloque = sel.anchorNode; while (bloque && bloque.parentNode !== d) bloque = bloque.parentNode; }
+  if (!bloque) bloque = d.lastElementChild;
+  const vacio = bloque && !bloque.textContent.trim() && !bloque.querySelector('table,pre,img,hr');
+  if (bloque && vacio) bloque.replaceWith(...nodos);
+  else if (bloque) { let ref = bloque; for (const n of nodos) { ref.after(n); ref = n; } }
+  else { for (const n of nodos) d.appendChild(n); }
+  const ultimo = nodos[nodos.length - 1];
+  const p = document.createElement('p'); p.innerHTML = '<br>';
+  ultimo.after(p);
+  const r = document.createRange(); r.selectNodeContents(p); r.collapse(true);
+  sel.removeAllRanges(); sel.addRange(r);
+}
+
 doc().addEventListener('paste', e => {
-  const t = (e.clipboardData.getData('text/plain') || '').trim();
+  const dt = e.clipboardData;
+  const t = ((dt && dt.getData('text/plain')) || '').trim();
+  const crudo = dt ? (dt.getData('text/html') || '') : '';
   e.preventDefault();
+  const limpio = crudo ? htmlPegado(crudo) : '';
+  if (limpio && /<(p|h[1-6]|ul|ol|blockquote|pre|table)\b/i.test(limpio)) {
+    pegarBloques(limpio); decorate(); onEdit();
+    return;
+  }
+  if (limpio && /<(a|b|i|u|s)\b/i.test(limpio)) {
+    doc().focus();
+    document.execCommand('insertHTML', false, limpio);
+    decorate(); onEdit();
+    return;
+  }
   if (/^https?:\/\/\S+$/i.test(t)) { const d = document.createElement('div'); d.innerHTML = cardHtml(t, ''); const card = insertBlock(d.firstChild); if (card) fillCard(card); }
   else document.execCommand('insertText', false, t);
   onEdit();
