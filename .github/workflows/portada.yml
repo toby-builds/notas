@@ -1,0 +1,116 @@
+name: Compilar la prueba de la portada
+
+# Version de prueba aparte de Notas, con la portada opcion A: la foto arriba a todo el
+# ancho, el titulo escrito encima de la foto y el texto debajo; cada carpeta con su
+# imagen, y la herramienta Portada para poner o cambiar la foto desde la nota.
+#
+# Paquete propio (com.toby.notas.portada) y nombre "Notas portada": se instala AL LADO de
+# la Notas de Toby, no la pisa. Misma llave de firma. Si el le gusta, esta misma pasa a ser
+# la final (se compila con su paquete de siempre en compilar.yml / oficial.yml).
+#
+# R45: un solo APK, sin emulador y sin capturas. Se entrega en cuanto compila.
+# Deja el APK en la rama apk-portada.
+
+on:
+  push:
+    branches: [portada-a]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: portada
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Descargar la fuente
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Preparar Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Preparar el SDK de Android
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      - name: Instalar la plataforma y las build-tools
+        run: |
+          SDKM=$(command -v sdkmanager || printf '%s/cmdline-tools/latest/bin/sdkmanager' "$ANDROID_HOME")
+          test -x "$SDKM"
+          "$SDKM" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
+
+      - name: Paquete y nombre aparte de la app de Toby
+        run: |
+          set -e
+          F=app/build.gradle.kts
+          sed -i 's/applicationId = "com.toby.notas.prueba"/applicationId = "com.toby.notas.portada"/' "$F"
+          sed -i 's/versionCode = 110/versionCode = 111/' "$F"
+          sed -i 's/versionName = "0.110"/versionName = "0.111"/' "$F"
+          M=app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="Notas prueba"/android:label="Notas portada"/' "$M"
+          echo "--- paquete:"; grep -E 'applicationId|versionCode|versionName' "$F"
+          echo "--- nombre:"; grep -E 'android:label' "$M"
+          grep -q 'com.toby.notas.portada' "$F" || { echo 'No quedo el paquete aparte'; exit 1; }
+
+      - name: Llave de firma
+        env:
+          FIRMA_B64: ${{ secrets.ANDROID_SIGNING_B64 }}
+        run: |
+          set -e
+          if [ -z "${FIRMA_B64:-}" ]; then echo "Falta el secreto ANDROID_SIGNING_B64 en este repositorio." >&2; exit 1; fi
+          mkdir -p "$RUNNER_TEMP/firma"
+          printf '%s' "$FIRMA_B64" | base64 -d > "$RUNNER_TEMP/firma/firma.tar.gz"
+          tar xzf "$RUNNER_TEMP/firma/firma.tar.gz" -C "$RUNNER_TEMP/firma"
+          {
+            echo "storeFile=$RUNNER_TEMP/firma/llave.jks"
+            echo "storePassword=$(cat "$RUNNER_TEMP/firma/pass.txt")"
+            echo "keyAlias=$(cat "$RUNNER_TEMP/firma/alias.txt")"
+            echo "keyPassword=$(cat "$RUNNER_TEMP/firma/pass.txt")"
+          } > keystore.properties
+
+      - name: Compilar
+        run: |
+          set -o pipefail
+          bash ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee build.log
+
+      - name: Dejar el registro de la compilacion
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -f build.log ]; then
+            rm -rf "$RUNNER_TEMP/logs" && mkdir -p "$RUNNER_TEMP/logs"
+            tail -c 400000 build.log > "$RUNNER_TEMP/logs/build.log" || true
+            cd "$RUNNER_TEMP/logs"
+            git init -q -b registro-portada
+            git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
+            git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "Registro de la compilacion de la portada"
+            git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" registro-portada || true
+          fi
+
+      - name: Dejar el APK en la rama apk-portada
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          rm -rf "$RUNNER_TEMP/apkrama" && mkdir -p "$RUNNER_TEMP/apkrama"
+          cp "$APK" "$RUNNER_TEMP/apkrama/notas-portada.apk"
+          HUELLA=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | grep -m1 'SHA-256' | sed 's/.*digest: //')
+          printf 'Notas portada: version de prueba de la portada opcion A.\nPaquete com.toby.notas.portada (se instala al lado de Notas, no la pisa).\nVersion 0.111.\nCompilada por GitHub Actions, corrida %s.\nCertificado de firma SHA-256: %s\n' "$GITHUB_RUN_ID" "$HUELLA" > "$RUNNER_TEMP/apkrama/LEEME.txt"
+          cd "$RUNNER_TEMP/apkrama"
+          git init -q -b apk-portada
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
+          git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' commit -qm "APK de Notas portada"
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" apk-portada
