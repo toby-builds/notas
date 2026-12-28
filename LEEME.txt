@@ -1,0 +1,5 @@
+Notas portada: version de prueba de la portada opcion A.
+Paquete com.toby.notas.portada (se instala al lado de Notas, no la pisa).
+Version 0.118.
+Compilada por GitHub Actions, corrida 52210658645.
+Certificado de firma SHA-256: ded42ea79503d6662518a61ad80146d537541599ddfe2e314b10439a8c76366a
