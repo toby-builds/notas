@@ -563,7 +563,7 @@ body.tbedit .tbDone{padding:0 10px;font-size:14px}
    La foto va pegada a los dos bordes, el título se escribe sobre ella y el texto queda debajo.
    La portada sale del documento mientras se edita (vive en #coverhost) y vuelve a ser el
    primer bloque al guardar, así el título puede quedar encima sin mover el resto. */
-:root{--coverH:clamp(200px,33vh,330px)}
+:root{--coverH:clamp(150px,26vh,240px)}
 #coverhost{position:relative;margin:0 -16px;height:var(--coverH);overflow:hidden;background:var(--field)}
 #coverhost.hidden{display:none}
 #coverhost .imgb.cover{border-radius:0;width:100%;height:100%;margin:0;overflow:hidden}
@@ -573,8 +573,8 @@ body.tbedit .tbDone{padding:0 10px;font-size:14px}
 #editor.conportada .top{position:absolute;left:0;right:0;top:env(safe-area-inset-top);z-index:6;padding-top:8px}
 #editor.conportada .top .cbtn{background:rgba(0,0,0,.42);box-shadow:0 1px 6px rgba(0,0,0,.28)}
 #editor.conportada .top .cbtn svg{stroke:#fff}
-#editor.conportada .trow{position:relative;z-index:2;margin-top:calc(-1 * var(--coverH));height:var(--coverH);align-items:flex-end;padding:0 0 16px 3px}
-#editor.conportada .eddate{margin:12px 0 12px 2px}
+#editor.conportada .trow{position:relative;z-index:2;margin-top:calc(-1 * var(--coverH));height:var(--coverH);align-items:flex-end;padding:0 0 4px 3px}
+#editor.conportada .eddate{margin:6px 0 10px 2px}
 #editor.conportada #title{color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.5)}
 #editor.conportada #title::placeholder{color:rgba(255,255,255,.82)}
 /* Cada carpeta con su imagen ilustrativa en la lista de carpetas */
