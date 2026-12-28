@@ -2523,27 +2523,50 @@ function carpetaImg(nombre) {
   const k = fold(String(nombre || '')).replace(/[^a-z0-9]/g, '');
   return CARPETAS_IMG[k] || CARPETA_IMG_GEN;
 }
+/* Portada propia = la foto que el puso (el bloque .imgb.cover de la nota).
+   Portada automatica = la MISMA imagen que la lista muestra de miniatura: la primera foto
+   de la nota y, si no tiene ninguna, la imagen de su carpeta. Asi toda nota abre con su
+   banda de portada, como la referencia que el aprobo, sin tener que poner foto en cada una
+   (Toby, 2026-12-27: "aqui aparece la miniatura, pero adentro no hay portada"). */
+function portadaPropia() { const h = $('#coverhost'); return (h && h.querySelector('.imgb.cover:not(.auto)')) || doc().querySelector('.imgb.cover'); }
+function portadaAutoEl() {
+  const n = S.cur; if (!n) return null;
+  const d = document.createElement('div'); d.className = 'imgb cover auto';
+  const live = doc().querySelector('.imgb[data-blob]:not(.cover)');
+  const b = live ? (live.dataset.blob || '') : noteThumbBlob(n);
+  if (b) d.dataset.blob = b;
+  else { const im = document.createElement('img'); im.alt = ''; im.src = carpetaImg(noteFolderName(n)); d.appendChild(im); }
+  return d;
+}
 function portadaEl() { const h = $('#coverhost'); return (h && h.querySelector('.imgb.cover')) || doc().querySelector('.imgb.cover'); }
 function montarPortada() {
   const host = $('#coverhost'); if (!host) return;
   const c = doc().querySelector('.imgb.cover');
   host.innerHTML = '';
   if (c) host.appendChild(c);
+  else { const a = portadaAutoEl(); if (a) host.appendChild(a); }
   const hay = !!host.querySelector('.imgb.cover');
   host.classList.toggle('hidden', !hay);
   const ed = $('#editor'); if (ed) ed.classList.toggle('conportada', hay);
   if (hay) { const s = document.createElement('div'); s.className = 'scrim'; const u = document.createElement('div'); u.className = 'scrub'; host.appendChild(s); host.appendChild(u); }
+  /* Si la portada automatica viene de una foto guardada, hay que cargarla ya: si no, queda
+     el hueco vacio hasta reabrir la nota. */
+  const au = host.querySelector('.imgb.cover.auto[data-blob]');
+  if (au && !au.querySelector('img')) hydrateMedia();
 }
 function quitarPortada() {
-  const c = portadaEl(); if (!c) { toast('Esta nota no tiene portada'); return; }
+  const c = portadaPropia(); if (!c) { toast('Esta nota no tiene portada propia'); return; }
   c.remove(); montarPortada(); onEdit(); toast('Portada quitada');
 }
+function portadaMenuItems() {
+  return portadaPropia()
+    ? [['Cambiar la imagen', () => $('#filecover').click()], ['Quitar la portada', quitarPortada, 'red']]
+    : [['Poner una foto de portada', () => $('#filecover').click()]];
+}
 function portadaMenu() {
-  const c = portadaEl();
-  if (!c) { $('#filecover').click(); return; }
   const b = document.querySelector('#tools button[data-k="portada"]');
   const rc = b ? b.getBoundingClientRect() : {left: 24, top: 240};
-  menu([['Cambiar la imagen', () => $('#filecover').click()], ['Quitar la portada', quitarPortada, 'red']], rc.left, Math.max(90, rc.top - 110));
+  menu(portadaMenuItems(), rc.left, Math.max(90, rc.top - 110));
 }
 /* Portada desde el menu de tres puntos de la nota (Toby, 2026-12-27): el la busca ahi.
    La herramienta Portada de la hoja de herramientas sigue como estaba. */
@@ -2599,7 +2622,18 @@ async function newNote() {
   const n = {id: uid(), type: 'note', folder: fid, title: '', html: '', created: Date.now(), updated: Date.now()}; await saveDoc(n); openNote(n.id);
 }
 let saveT = null;
-function onEdit() { clearTimeout(saveT); saveT = setTimeout(flushSave, 700); }
+function onEdit() { clearTimeout(saveT); saveT = setTimeout(flushSave, 700); refrescarPortadaAuto(); }
+/* La portada automatica sigue a la primera foto de la nota: si el pone o quita una foto, la
+   banda de arriba cambia con ella, sin tener que reabrir la nota. */
+function refrescarPortadaAuto() {
+  const host = $('#coverhost'); if (!host || S.view !== 'editor' || !S.cur) return;
+  if (portadaPropia()) return;
+  const live = doc().querySelector('.imgb[data-blob]:not(.cover)');
+  const b = live ? (live.dataset.blob || '') : '';
+  const cur = host.querySelector('.imgb.cover.auto');
+  if (cur && (cur.dataset.blob || '') === b) return;
+  montarPortada(); hydrateMedia();
+}
 const OKTAGS = new Set(['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'SPAN', 'FONT', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'HR', 'A', 'TABLE', 'TBODY', 'TR', 'TD', 'MARK', 'BLOCKQUOTE']);
 function clean(node) {
   [...node.childNodes].forEach(ch => {
@@ -2617,7 +2651,7 @@ function clean(node) {
 function serialize() { const c = doc().cloneNode(true);
   /* La portada vive fuera del documento mientras se edita (en #coverhost), para que el
      titulo pueda quedar encima de la foto. Al guardar vuelve a ser el primer bloque. */
-  const hc = $('#coverhost') ? $('#coverhost').querySelector('.imgb.cover') : null;
+  const hc = $('#coverhost') ? $('#coverhost').querySelector('.imgb.cover:not(.auto)') : null;
   c.querySelectorAll('.imgb.cover').forEach(x => x.remove());
   if (hc) c.prepend(hc.cloneNode(true));
   stripHits(c); c.querySelectorAll('.bm,.imgb img,.audio *').forEach(x => x.remove()); c.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable')); c.querySelectorAll('.arrow').forEach(x => x.remove()); c.querySelectorAll('.tblwrap').forEach(w => { const t = w.querySelector('table'); w.replaceWith(t); }); clean(c); return c.innerHTML.replace(/\u200b/g, ''); }
@@ -3095,7 +3129,7 @@ $('#filecover').onchange = async e => { const f = e.target.files[0]; e.target.va
   if (host) host.addEventListener('click', e => {
     if (!e.target.closest('.imgb.cover')) return;
     const rc = e.target.getBoundingClientRect();
-    menu([['Cambiar la imagen', () => $('#filecover').click()], ['Quitar la portada', quitarPortada, 'red']], rc.left + 40, rc.top + 60);
+    menu(portadaMenuItems(), rc.left + 40, rc.top + 60);
   });
 }
 
@@ -3196,7 +3230,7 @@ $('#notemenu').onclick = e => { if (!S.cur) return; const rc = e.currentTarget.g
     {t: 'Compartir', ic: ICO_SHARE, fn: () => $('#sharenote').click()}
   ]}, [`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Renombrar', () => renameNote(n)]];
   /* Portada tambien en el menu de tres puntos de la nota abierta (Toby, 2026-12-27). */
-  if (portadaEl()) { items.push(['Cambiar portada', () => $('#filecover').click()], ['Quitar portada', quitarPortada, 'red']); }
+  if (portadaPropia()) { items.push(['Cambiar portada', () => $('#filecover').click()], ['Quitar portada', quitarPortada, 'red']); }
   else items.push(['Poner portada', () => $('#filecover').click()]);
   if (n.by === 'instinct' && !n.seen) items.push(['Deshacer cambio de Instinct', () => instUndo(n)]);
   items.push(['Historial de cambios', () => instHistory(n)]);
