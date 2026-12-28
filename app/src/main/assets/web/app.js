@@ -1312,8 +1312,7 @@ function renderFolders() {
   for (const x of foldersAll()) { const f = S.docs.get(x.id); if (f) rows.push({ id: x.id, name: f.name, ic: fic(f.icon), lvl: x.lvl, f }); }
   $('#folderlist').innerHTML = rows.map(r => {
     const kids = r.f ? childFolders(r.id).length : 0, open = FEXP.has(r.id);
-    const cimg = r.f ? carpetaImg(r.name) : '';
-    const ic = cimg ? `<span class="fimg"><img src="${cimg}" alt=""></span>` : r.ic === '@all' ? `<span class="fi">${FSVG}</span>` : r.ic === '@trash' ? `<span class="fi gray">${TSVG}</span>` : r.ic ? `<span class="emo">${esc(r.ic)}</span>` : `<span class="fi">${FSVG}</span>`;
+    const ic = iconoCarpeta(r);
     const tail = kids ? `<button class="fexp" data-x="${r.id}" aria-label="${open ? 'Ocultar las subcarpetas' : 'Mostrar las subcarpetas'}" aria-expanded="${open ? 'true' : 'false'}">${open ? '▾' : '▸'}</button>` : '<span class="ch">›</span>';
     return `<div class="row2" data-f="${r.id}"${r.lvl ? ` style="padding-left:${16 + r.lvl * 26}px"` : ''}>${ic}<span class="nm">${(r.f && r.f.pinned) ? PINSVG : ''}${esc(r.name)}${(r.f && r.f.lk) ? ' ' + LSVG : ''}${(r.f && isLocalDoc(r.f)) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(r.id).length}</span>${(r.id !== 'all' && r.id !== 'trash') ? '<button class="fdots" aria-label="Opciones de la carpeta">⋯</button>' : ''}${tail}</div>`;
   }).join('');
@@ -1341,10 +1340,14 @@ function renderFolders() {
     r.addEventListener('pointerdown', e => { if (e.target.closest('.fdots')) return; r._lp = false; t = setTimeout(() => { r._lp = true; folderMenu(id, r); }, 550); }); ['pointerup', 'pointerleave', 'pointermove'].forEach(ev => r.addEventListener(ev, () => clearTimeout(t)));
     r.addEventListener('contextmenu', e => { e.preventDefault(); folderMenu(id, r); });
   });
+  pintarFotosCarpetas('#folderlist');
 }
 function folderMenu(id, el) {
   const f = S.docs.get(id); const rc = el.getBoundingClientRect();
-  menu([[`Solo en este teléfono${isLocalDoc(f) ? '<b class="mk">✓</b>' : ''}`, () => toggleFolderLocal(f)], ['Nueva subcarpeta', async () => { const v = await dialog('Nombre de la subcarpeta'); if (v && v.trim()) { await saveDoc({id: uid(), type: 'folder', name: v.trim(), icon: '', created: Date.now(), parent: id}); FEXP.add(id); renderFolders(); toast('Subcarpeta creada'); } }], ['Cambiar icono', async () => { const v = await pickIcon('Elige un icono', f.icon || ''); if (v !== null) { f.icon = v; f.iconPicked = !!v; await saveDoc(f); renderFolders(); } }], ['Renombrar', async () => { const v = await dialog('Nombre', f.name); if (v && v.trim()) { f.name = v.trim(); await saveDoc(f); renderFolders(); if (S.view === 'list') renderList(); } }],
+  menu([[`Solo en este teléfono${isLocalDoc(f) ? '<b class="mk">✓</b>' : ''}`, () => toggleFolderLocal(f)], ['Nueva subcarpeta', async () => { const v = await dialog('Nombre de la subcarpeta'); if (v && v.trim()) { await saveDoc({id: uid(), type: 'folder', name: v.trim(), icon: '', created: Date.now(), parent: id}); FEXP.add(id); renderFolders(); toast('Subcarpeta creada'); } }], ['Cambiar icono', async () => { const v = await pickIcon('Elige un icono', f.icon || ''); if (v !== null) { f.icon = v; f.iconPicked = !!v; await saveDoc(f); renderFolders(); } }],
+    [f.photo ? 'Cambiar foto' : 'Poner foto', () => elegirFotoCarpeta(f)],
+    ...(f.photo ? [['Quitar foto', () => quitarFotoCarpeta(f)]] : []),
+    ['Renombrar', async () => { const v = await dialog('Nombre', f.name); if (v && v.trim()) { f.name = v.trim(); await saveDoc(f); renderFolders(); if (S.view === 'list') renderList(); } }],
 
     ['Compartir la carpeta', () => shareFolder(id)],
     [f.pinned ? 'Desfijar carpeta' : 'Fijar carpeta', async () => { f.pinned = !f.pinned; await saveDoc(f); renderFolders(); if (S.view === 'list') renderList(); toast(f.pinned ? 'Carpeta fijada' : 'Carpeta desfijada'); }],
@@ -1600,12 +1603,13 @@ function renderList() {
   const sb = $('#sublist');
   if (sb) {
     sb.classList.toggle('hidden', !subs.length);
-    sb.innerHTML = subs.map(x => `<div class="row2" data-f="${x.id}"><span class="fimg"><img src="${carpetaImg(x.name)}" alt=""></span><span class="nm">${x.pinned ? PINSVG : ''}${esc(x.name)}${x.lk ? ' ' + LSVG : ''}${isLocalDoc(x) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(x.id).length}</span><button class="fdots" aria-label="Opciones de la carpeta">⋯</button><span class="ch">›</span></div>`).join('');
+    sb.innerHTML = subs.map(x => `<div class="row2" data-f="${x.id}">${iconoCarpeta({ f: x, ic: fic(x.icon) })}<span class="nm">${x.pinned ? PINSVG : ''}${esc(x.name)}${x.lk ? ' ' + LSVG : ''}${isLocalDoc(x) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(x.id).length}</span><button class="fdots" aria-label="Opciones de la carpeta">⋯</button><span class="ch">›</span></div>`).join('');
     $$('#sublist .row2').forEach(r => {
       const go = () => { S.folder = r.dataset.f; $('#lsearch').value = ''; renderList(); };
       r.onclick = async e => { if (e.target.closest('.fdots')) return; const ff = S.docs.get(r.dataset.f); if (ff && ff.lk && !FK.has(ff.id)) { if (!(await promptUnlock(ff.id))) return; } go(); };
       const db = r.querySelector('.fdots'); if (db) db.onclick = e => { e.stopPropagation(); folderMenu(r.dataset.f, r); };
     });
+    pintarFotosCarpetas('#sublist');
   }
   const up = (fd && fd.type === 'folder' && f !== 'all' && f !== 'trash') ? parentOf(fd) : null;
   const bf = $('#backfolders'); if (bf) { const et = up ? ((S.docs.get(up) || {}).name || 'Carpetas') : 'Carpetas'; bf.setAttribute('aria-label', 'Volver a ' + et); bf.title = 'Volver a ' + et; }
@@ -2523,18 +2527,53 @@ function setHighlight(color) {
    texto queda debajo. Mientras se edita, la portada vive en #coverhost (fuera del documento)
    para que el título pueda quedar encima; al guardar vuelve a ser el primer bloque de la nota,
    así lo guardado y lo que ve la lista de notas no cambia de forma. */
-/* Una imagen por carpeta, la misma que el ve en su app: Fe, Rapidas, Personal, Cuentas,
-   Telefono, LIPREFUCA y Proyectos. Las que el cree despues llevan la general; "Todas las
-   notas" y "Eliminadas" siguen con su icono de siempre. */
-const CARPETAS_IMG = {
-  fe: 'carpetas/fe.jpg', rapidas: 'carpetas/rapidas.jpg', personal: 'carpetas/personal.jpg',
-  cuentas: 'carpetas/cuentas.jpg', telefono: 'carpetas/telefono.jpg', liprefuca: 'carpetas/liprefuca.jpg',
-  proyectos: 'carpetas/proyectos.jpg'
-};
-const CARPETA_IMG_GEN = 'carpetas/general.jpg';
-function carpetaImg(nombre) {
-  const k = fold(String(nombre || '')).replace(/[^a-z0-9]/g, '');
-  return CARPETAS_IMG[k] || CARPETA_IMG_GEN;
+/* ---------- Foto de la carpeta ----------
+   La foto de la carpeta es SOLO la que el pone a mano (Toby, 2026-12-27: "si yo no coloco foto,
+   no deberia aparecer foto. Debe salir sin foto porque es nativa... y tampoco tiene la opcion de
+   quitarle la foto a la carpeta"). Antes cada carpeta llevaba una imagen puesta por la app (una
+   por nombre conocido y una general para el resto); eso se quito: sin foto, la carpeta va con su
+   icono de siempre, el emoji que el eligio o el dibujo de carpeta. La foto vive en la carpeta
+   (f.photo = id del blob) y se pone, cambia y quita desde el menu de tres puntos. */
+function iconoCarpeta(r) {
+  if (r.f && r.f.photo) return `<span class="fimg" data-fblob="${esc(r.f.photo)}"></span>`;
+  if (r.ic === '@all') return `<span class="fi">${FSVG}</span>`;
+  if (r.ic === '@trash') return `<span class="fi gray">${TSVG}</span>`;
+  if (r.ic) return `<span class="emo">${esc(r.ic)}</span>`;
+  return `<span class="fi">${FSVG}</span>`;
+}
+/* Las fotos son blobs cifrados: se pintan cuando estan cargadas. Si no esta (sin internet y sin
+   copia en el telefono) la fila vuelve al icono de carpeta en vez de quedar un hueco. */
+async function pintarFotosCarpetas(sel) {
+  for (const el of $$(sel + ' .fimg[data-fblob]')) {
+    if (el.querySelector('img')) continue;
+    try {
+      const b = await loadBlob(el.dataset.fblob);
+      if (!b) { el.className = 'fi'; el.removeAttribute('data-fblob'); el.innerHTML = FSVG; continue; }
+      const im = document.createElement('img'); im.src = URL.createObjectURL(new Blob([b.bytes], { type: b.mime })); el.appendChild(im);
+    } catch (e) {}
+  }
+}
+function elegirFotoCarpeta(f) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.className = 'hidden';
+  document.body.appendChild(inp);
+  inp.onchange = async () => { const file = inp.files && inp.files[0]; inp.remove(); if (file) await ponerFotoCarpeta(f, file); };
+  inp.click();
+}
+async function ponerFotoCarpeta(f, file) {
+  try {
+    const { blob } = await shrinkImage(file);
+    const id = uid();
+    await saveBlob(id, new Uint8Array(await blob.arrayBuffer()), 'image/jpeg', file.name || 'carpeta.jpg');
+    if (isLocalDoc(f)) await unqueueItem('blob', id);   /* carpeta solo en este telefono: su foto tampoco sube */
+    f.photo = id; await saveDoc(f);
+    renderFolders(); if (S.view === 'list') renderList(); toast('Foto de la carpeta puesta');
+  } catch (e) { toast('No pude leer la imagen'); }
+}
+async function quitarFotoCarpeta(f) {
+  if (!f.photo) return;
+  delete f.photo; await saveDoc(f);
+  renderFolders(); if (S.view === 'list') renderList(); toast('Foto de la carpeta quitada');
 }
 /* Portada propia = la foto que el puso (el bloque .imgb.cover de la nota).
    Portada automatica = la MISMA imagen que la lista muestra de miniatura: la primera foto
