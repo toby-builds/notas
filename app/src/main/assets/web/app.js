@@ -1432,8 +1432,14 @@ function noteRowHtml(n) {
   if (n._lk) return `<div class="nrow" data-n="${n.id}"><button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${LSVG} Nota bloqueada</b><div class="nmeta">${fdate(n.updated)}</div></div></div>`;
   const blob = noteThumbBlob(n);
   const fol = noteFolderName(n);
+  /* La miniatura de la lista es la misma foto de la nota: si tiene portada (o cualquier foto
+     dentro), sale esa; si todavia no tiene ninguna, sale la imagen de su carpeta. Al cambiar
+     la portada cambia la miniatura, porque las dos leen el mismo bloque guardado. */
+  const fimg = carpetaImg(fol);
   const snip = cutText(textoPlano(n.html), 44);
-  return `<div class="nrow" data-n="${n.id}"><button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${n.pinned ? PINSVG : ''}${n.icon ? esc(n.icon) + ' ' : ''}${hlEsc(n.title || 'Sin título', HLQ)}</b><div class="nmeta">${fdate(n.updated)}${snip ? '&nbsp;·&nbsp;' + hlEsc(snip, HLQ) : ''}</div><div class="nfold">${FOLD_SVG}${esc(fol || 'Notas')}${isLocalDoc(n) ? '<span class="nloc">' + PH_SVG + '</span>' : ''}</div></div>${blob ? `<div class="nthumb" data-blob="${blob}"></div>` : ''}</div>`;
+  /* La miniatura va a la IZQUIERDA del titulo, como en la referencia que el aprobo. */
+  const thumb = blob ? `<div class="nthumb" data-blob="${blob}"></div>` : `<div class="nthumb nph"><img src="${fimg}" alt=""></div>`;
+  return `<div class="nrow" data-n="${n.id}">${thumb}<button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${n.pinned ? PINSVG : ''}${n.icon ? esc(n.icon) + ' ' : ''}${hlEsc(n.title || 'Sin título', HLQ)}</b><div class="nmeta">${fdate(n.updated)}${snip ? '&nbsp;·&nbsp;' + hlEsc(snip, HLQ) : ''}</div><div class="nfold">${FOLD_SVG}${esc(fol || 'Notas')}${isLocalDoc(n) ? '<span class="nloc">' + PH_SVG + '</span>' : ''}</div></div></div>`;
 }
 function noteRows(list) { return list.length ? list.map(noteRowHtml).join('') : '<div class="empty">Sin notas</div>'; }
 function gruposDeNotas(list) {
@@ -1575,7 +1581,7 @@ function renderList() {
   const sb = $('#sublist');
   if (sb) {
     sb.classList.toggle('hidden', !subs.length);
-    sb.innerHTML = subs.map(x => `<div class="row2" data-f="${x.id}"><span class="fi">${FSVG}</span><span class="nm">${x.pinned ? PINSVG : ''}${esc(x.name)}${x.lk ? ' ' + LSVG : ''}${isLocalDoc(x) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(x.id).length}</span><button class="fdots" aria-label="Opciones de la carpeta">⋯</button><span class="ch">›</span></div>`).join('');
+    sb.innerHTML = subs.map(x => `<div class="row2" data-f="${x.id}"><span class="fimg"><img src="${carpetaImg(x.name)}" alt=""></span><span class="nm">${x.pinned ? PINSVG : ''}${esc(x.name)}${x.lk ? ' ' + LSVG : ''}${isLocalDoc(x) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(x.id).length}</span><button class="fdots" aria-label="Opciones de la carpeta">⋯</button><span class="ch">›</span></div>`).join('');
     $$('#sublist .row2').forEach(r => {
       const go = () => { S.folder = r.dataset.f; $('#lsearch').value = ''; renderList(); };
       r.onclick = async e => { if (e.target.closest('.fdots')) return; const ff = S.docs.get(r.dataset.f); if (ff && ff.lk && !FK.has(ff.id)) { if (!(await promptUnlock(ff.id))) return; } go(); };
@@ -2498,10 +2504,18 @@ function setHighlight(color) {
    texto queda debajo. Mientras se edita, la portada vive en #coverhost (fuera del documento)
    para que el título pueda quedar encima; al guardar vuelve a ser el primer bloque de la nota,
    así lo guardado y lo que ve la lista de notas no cambia de forma. */
-const CARPETAS_IMG = {fe: 'carpetas/fe.jpg', personal: 'carpetas/personal.jpg', cuentas: 'carpetas/cuentas.jpg', proyectos: 'carpetas/proyectos.jpg'};
+/* Una imagen por carpeta, la misma que el ve en su app: Fe, Rapidas, Personal, Cuentas,
+   Telefono, LIPREFUCA y Proyectos. Las que el cree despues llevan la general; "Todas las
+   notas" y "Eliminadas" siguen con su icono de siempre. */
+const CARPETAS_IMG = {
+  fe: 'carpetas/fe.jpg', rapidas: 'carpetas/rapidas.jpg', personal: 'carpetas/personal.jpg',
+  cuentas: 'carpetas/cuentas.jpg', telefono: 'carpetas/telefono.jpg', liprefuca: 'carpetas/liprefuca.jpg',
+  proyectos: 'carpetas/proyectos.jpg'
+};
+const CARPETA_IMG_GEN = 'carpetas/general.jpg';
 function carpetaImg(nombre) {
   const k = fold(String(nombre || '')).replace(/[^a-z0-9]/g, '');
-  return CARPETAS_IMG[k] || '';
+  return CARPETAS_IMG[k] || CARPETA_IMG_GEN;
 }
 function portadaEl() { const h = $('#coverhost'); return (h && h.querySelector('.imgb.cover')) || doc().querySelector('.imgb.cover'); }
 function montarPortada() {
