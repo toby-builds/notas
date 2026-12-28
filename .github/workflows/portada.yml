@@ -50,6 +50,13 @@ jobs:
           test -x "$SDKM"
           "$SDKM" 'platform-tools' 'platforms;android-36' 'build-tools;36.0.0'
 
+      - name: Sin Firebase en la copia de prueba
+        # google-services.json es el de la app de Toby (com.toby.notas.prueba). El plugin de
+        # Firebase no compila si el paquete del APK no tiene su cliente ahi, y este APK lleva
+        # paquete propio. Sin el archivo la app compila y funciona igual, solo que sin los
+        # avisos push, que no son parte de esta prueba.
+        run: rm -f app/google-services.json
+
       - name: Paquete y nombre aparte de la app de Toby
         run: |
           set -e
