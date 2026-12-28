@@ -1563,7 +1563,13 @@ function noteMenu(id, el) {
     {t: 'Compartir', ic: ICO_SHARE, fn: () => shareNote(id)}
   ]};
   const items = n.deleted ? [['Restaurar nota', async () => { n.deleted = false; { const fo = S.docs.get(n.folder); if (!fo || fo.deleted) { const lf = [...S.docs.values()].find(d => d.type === 'folder' && !d.deleted); if (lf) n.folder = lf.id; } } await saveDoc(n); refreshLists(); toast('Nota restaurada'); }], ['Borrar definitivamente', () => purgeNote(id), 'red']] : [[`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Compartir', () => shareNote(id)], ['Renombrar', () => renameNote(n)], ['Cambiar icono', async () => { const cur=n.icon||(emojiSpan(n.title||'')||{text:''}).text; const v=await pickIcon('Elige un icono', cur); if(v===null) return; setNoteIcon(n,v); await saveDoc(n); refreshLists(); toast(v?'Icono cambiado':'Icono quitado'); }], ['Mover a carpeta…', () => moveNote(id, el)], [n.pinned ? 'Desfijar' : 'Fijar nota', async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }], ['Historial de cambios', () => instHistory(n)], ['Eliminar nota', async () => { if (!confirm('¿Eliminar la nota "' + (n.title || 'Sin título') + '"? Quedará en Eliminadas.')) return; n.deleted = true; await saveDoc(n); refreshLists(); toast('Nota eliminada'); }, 'red']];
-  menu(n.deleted ? items : [filaN, ...items], rc.right - 200, rc.bottom - 10);
+  /* Portada en el menu de tres puntos de la nota (Toby, 2026-12-27): el la busca aqui, no en
+     la hoja de herramientas. Nombre claro: "Poner portada" si no tiene; si ya tiene,
+     "Cambiar portada" y "Quitar portada". */
+  const portadaItems = n.deleted ? [] : (notaTienePortada(n)
+    ? [['Cambiar portada', () => portadaDeNota(id)], ['Quitar portada', () => quitarPortadaDeNota(id), 'red']]
+    : [['Poner portada', () => portadaDeNota(id)]]);
+  menu(n.deleted ? items : [filaN, ...portadaItems, ...items], rc.right - 200, rc.bottom - 10);
 }
 function refreshLists() { if (S.view === 'list') renderList(); if (S.view === 'folders') { renderFolders(); const g = $('#gsearch'); if (g.value) g.oninput({target: g}); } }
 async function deleteCurrentNote() {
@@ -2539,6 +2545,22 @@ function portadaMenu() {
   const rc = b ? b.getBoundingClientRect() : {left: 24, top: 240};
   menu([['Cambiar la imagen', () => $('#filecover').click()], ['Quitar la portada', quitarPortada, 'red']], rc.left, Math.max(90, rc.top - 110));
 }
+/* Portada desde el menu de tres puntos de la nota (Toby, 2026-12-27): el la busca ahi.
+   La herramienta Portada de la hoja de herramientas sigue como estaba. */
+function notaTienePortada(n) { return !!(n && /class="imgb[^"]*\bcover\b/.test(n.html || '')); }
+function portadaDeNota(id) {
+  const n = S.docs.get(id); if (!n) return;
+  if (S.cur && S.cur.id === id) { $('#filecover').click(); return; }
+  Promise.resolve(openNote(id)).then(() => setTimeout(() => { const fi = $('#filecover'); if (fi) fi.click(); }, 350));
+}
+async function quitarPortadaDeNota(id) {
+  const n = S.docs.get(id); if (!n) return;
+  if (S.cur && S.cur.id === id) { quitarPortada(); return; }
+  if (!notaTienePortada(n)) { toast('Esta nota no tiene portada'); return; }
+  const d = document.createElement('div'); d.innerHTML = n.html || '';
+  d.querySelectorAll('.imgb.cover').forEach(x => x.remove());
+  n.html = d.innerHTML; await saveDoc(n); refreshLists(); toast('Portada quitada');
+}
 function titleFit() { const t = $('#title'); if (!t) return; t.style.height = 'auto'; const lh = parseFloat(getComputedStyle(t).lineHeight) || 36; t.style.height = Math.min(t.scrollHeight + 2, Math.round(lh * 4.4)) + 'px'; }
 window.addEventListener('resize', () => { if (S.view === 'editor') titleFit(); });
 async function openNote(id) {
@@ -3173,6 +3195,9 @@ $('#notemenu').onclick = e => { if (!S.cur) return; const rc = e.currentTarget.g
     {t: n.pinned ? 'Desfijar' : 'Fijar', ic: ICO_PIN, fn: async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }},
     {t: 'Compartir', ic: ICO_SHARE, fn: () => $('#sharenote').click()}
   ]}, [`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Renombrar', () => renameNote(n)]];
+  /* Portada tambien en el menu de tres puntos de la nota abierta (Toby, 2026-12-27). */
+  if (portadaEl()) { items.push(['Cambiar portada', () => $('#filecover').click()], ['Quitar portada', quitarPortada, 'red']); }
+  else items.push(['Poner portada', () => $('#filecover').click()]);
   if (n.by === 'instinct' && !n.seen) items.push(['Deshacer cambio de Instinct', () => instUndo(n)]);
   items.push(['Historial de cambios', () => instHistory(n)]);
   items.push(['Cambiar el icono de la nota', () => $('#noteicon').click()]);
