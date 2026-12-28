@@ -62,8 +62,8 @@ jobs:
           set -e
           F=app/build.gradle.kts
           sed -i 's/applicationId = "com.toby.notas.prueba"/applicationId = "com.toby.notas.portada"/' "$F"
-          sed -i 's/versionCode = 110/versionCode = 111/' "$F"
-          sed -i 's/versionName = "0.110"/versionName = "0.111"/' "$F"
+          sed -i 's/versionCode = 110/versionCode = 112/' "$F"
+          sed -i 's/versionName = "0.110"/versionName = "0.112"/' "$F"
           M=app/src/main/AndroidManifest.xml
           sed -i 's/android:label="Notas prueba"/android:label="Notas portada"/' "$M"
           # El proveedor de fotos lleva el nombre del paquete dentro. Si se queda con el de la
