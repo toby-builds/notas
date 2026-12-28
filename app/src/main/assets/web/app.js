@@ -56,6 +56,8 @@ const net = {
 
 /* ---------- Carpetas con clave propia ---------- */
 const FK = new Map();
+/* Claves de las notas con clave propia que estan abiertas en esta sesion. */
+const NK = new Map();
 async function encWith(key, u8) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, u8)); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return o; }
 async function decWith(key, o) { return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: o.slice(0, 12)}, key, o.slice(12))); }
 const stripRt = d => { const o = Object.assign({}, d); delete o._lk; delete o._dec; delete o.vers; return o; };
@@ -64,7 +66,8 @@ async function wrapBlob(id, key) { const r = await DB.get('blobs', id); if (!r |
 async function unwrapBlob(id, key) { const r = await DB.get('blobs', id); if (!r || !r.fk) return; const inner = await decBytes(r.enc); r.enc = await encBytes(await decWith(key, inner)); delete r.fk; r.ts = Date.now(); await DB.put('blobs', r); await enqueue('blob', id); }
 async function adopt(obj) {
   if (obj && obj.type === 'note' && obj.enc2) {
-    const key = FK.get(obj.folder);
+    /* Nota con clave propia: manda su clave; si no tiene, la de la carpeta (Toby, 2026-12-27). */
+    const key = obj.lk ? NK.get(obj.id) : FK.get(obj.folder);
     if (key) { try { const sec = JSON.parse(td.decode(await decWith(key, unb64(obj.enc2)))); Object.assign(obj, sec); delete obj.enc2; obj._dec = true; return obj; } catch (e) {} }
     obj._lk = true;
   }
@@ -72,10 +75,14 @@ async function adopt(obj) {
 }
 async function toStore(d, plain) {
   if (d.type !== 'note' || plain) return stripRt(d);
-  const f = S.docs.get(d.folder);
-  if (!f || !f.lk) return stripRt(d);
   if (d._lk) return stripRt(d);
-  const key = FK.get(f.id); if (!key) throw new Error('Carpeta bloqueada');
+  /* La clave de la nota, si la tiene, manda; si no, la de su carpeta. */
+  const f = S.docs.get(d.folder);
+  const key = d.lk ? NK.get(d.id) : ((f && f.lk) ? FK.get(f.id) : null);
+  if (!key) {
+    if (d.lk || (f && f.lk)) throw new Error('Nota bloqueada');
+    return stripRt(d);
+  }
   const o = stripRt(d); o.enc2 = b64(await encWith(key, te.encode(JSON.stringify({title: d.title || '', html: d.html || '', icon: d.icon || ''}))));
   o.title = 'Nota bloqueada'; o.html = ''; o.icon = ''; return o;
 }
@@ -135,7 +142,7 @@ async function autoPurge() {
 setInterval(() => { if (Date.now() - lastPurge > 3600000 || !lastPurge) autoPurge().catch(() => {}); }, 20000);
 async function purgeNote(id) {
   const n = S.docs.get(id); if (!n || !n.deleted) return;
-  if (n._lk) { toast('Desbloquea la carpeta para borrarla definitivamente'); return; }
+  if (n._lk) { toast(n.lk ? 'Desbloquea la nota para borrarla definitivamente' : 'Desbloquea la carpeta para borrarla definitivamente'); return; }
   if (!confirm('¿Borrar definitivamente "' + (n.title || 'Sin título') + '"? No se puede recuperar, y también se borra del servidor.')) return;
   await purgeDocs([id]); refreshLists(); toast('Nota borrada definitivamente');
 }
@@ -781,7 +788,7 @@ function shareNoteAttachments(t, text, att) {
 }
 async function shareNote(id) {
   const n = S.docs.get(id); if (!n) return;
-  if (n._lk) { toast('Abre la carpeta con su clave para compartir'); return; }
+  if (n._lk) { toast(n.lk ? 'Abre la nota con su clave para compartir' : 'Abre la carpeta con su clave para compartir'); return; }
   if (S.cur && S.cur.id === id) await flushSave();
   const t = (n.title || '').trim() || 'Nota';
   const text = noteShareText(n, t);
@@ -1141,6 +1148,7 @@ async function rekeyAll(n1, rk, opts = {}) {
     throw e;
   }
   KEY = nk.key; AUTH = nk.auth;
+  await rekeyFolderBio(oldKey);
   if (CFG.server && !opts.keepRec) { const was = localStorage.getItem('notas.inst') === 'on'; try { await net.fetch('/inst/revoke', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'}); } catch (e) {} instSet('off'); if (was) setTimeout(() => toast('Instinct perdió el acceso (cambió la clave). Reconéctalo en Ajustes'), 2500); }
   if (CFG.server) { for (const r of nd) await DB.put('queue', {kind: 'doc', id: r.id, t: Date.now(), tries: 0}); for (const r of nb) await DB.put('queue', {kind: 'blob', id: r.id, t: Date.now(), tries: 0}); await countPending(); kick(); }
   if (remOn()) { try { AndroidBridge.remSave(n1); } catch (e) {} }
@@ -1229,7 +1237,7 @@ function show(v) {
 window.addEventListener('popstate', () => { if (!KEY) return; const h = location.hash.slice(1) || 'lock'; if (h !== S.view && ['folders', 'list', 'editor'].includes(h)) { if (S.view === 'editor') flushSave(); setView(h); if (h === 'list') renderList(); if (h === 'folders') renderFolders(); } });
 window.notasBack = () => { if (document.querySelector('#fmtcard')) { document.querySelectorAll('#fmtcard').forEach(e => e.remove()); return true; } if (!$('#dialog').classList.contains('hidden')) { $('#dlgcancel').click(); return true; } if (!$('#menu').classList.contains('hidden') || !$('#panel').classList.contains('hidden')) { closeMenus(); return true; } if (S.view === 'editor' && salirDelBloque()) return true; if (S.view === 'editor') { flushSave(); show('list'); return true; } if (S.view === 'list') { show('folders'); return true; } return false; };
 const LOCKMSG = 'Usa tu contraseña de siempre. Es una sola y con ella abres tus notas en cualquier teléfono.';
-function lockApp() { try { AndroidBridge.shareClean(); } catch (e) {} flushSave(); KEY = null; AUTH = null; FK.clear(); S.docs.clear(); S.cur = null; $('#pw2').classList.add('hidden'); $('#pw2').value = ''; $('#pw').value = ''; $('#lockmsg').textContent = LOCKMSG; try { localStorage.setItem('manualLock', '1'); } catch (e) {} $('#lockerr').textContent = ''; show('lock'); bioUi(); }
+function lockApp() { try { AndroidBridge.shareClean(); } catch (e) {} flushSave(); KEY = null; AUTH = null; FK.clear(); NK.clear(); S.docs.clear(); S.cur = null; $('#pw2').classList.add('hidden'); $('#pw2').value = ''; $('#pw').value = ''; $('#lockmsg').textContent = LOCKMSG; try { localStorage.setItem('manualLock', '1'); } catch (e) {} $('#lockerr').textContent = ''; show('lock'); bioUi(); }
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hidden'), 2500); }
 function dialog(title, val = '', secret = false) { return new Promise(res => { $('#dlgtitle').textContent = title; const i = $('#dlginput'); i.type = secret ? 'password' : 'text'; i.value = val; $('#dialog').classList.remove('hidden'); setTimeout(() => i.focus(), 50); const done = v => { $('#dialog').classList.add('hidden'); i.type = 'text'; i.value = ''; $('#dlgok').onclick = $('#dlgcancel').onclick = null; res(v); }; $('#dlgok').onclick = () => done(i.value); $('#dlgcancel').onclick = () => done(null); }); }
 
@@ -1352,7 +1360,12 @@ function folderMenu(id, el) {
     ['Compartir la carpeta', () => shareFolder(id)],
     [f.pinned ? 'Desfijar carpeta' : 'Fijar carpeta', async () => { f.pinned = !f.pinned; await saveDoc(f); renderFolders(); if (S.view === 'list') renderList(); toast(f.pinned ? 'Carpeta fijada' : 'Carpeta desfijada'); }],
     ['Mover a otra carpeta…', () => moveFolder(id, el)],
-    ...(f.lk ? (FK.has(id) ? [['Bloquear ahora', () => relockFolder(id)], ['Quitar la clave de la carpeta', () => removeFolderKey(id)]] : [['Abrir con la clave', () => promptUnlock(id).then(ok => ok && renderFolders())]]) : [['Poner clave a la carpeta', () => setFolderKey(id)]]),
+    /* Carpeta con clave: si el ya le puso la huella, se abre con la huella; la clave sigue ahi
+       como respaldo y se puede quitar la huella de esta carpeta cuando el quiera (Toby, 2026-12-27). */
+    ...(f.lk ? (FK.has(id)
+      ? [['Bloquear ahora', () => relockFolder(id)], ['Quitar la clave de la carpeta', () => removeFolderKey(id)], ...(fkBioHas(id) ? [['Quitar la huella de esta carpeta', () => { fkBioDrop(id); toast('Esta carpeta volverá a pedir su clave'); }]] : [])]
+      : [...(bioOn() && fkBioHas(id) ? [['Abrir con la huella', () => promptUnlock(id).then(ok => ok && renderFolders())]] : []), ['Abrir con la clave', () => promptUnlock(id).then(ok => ok && renderFolders())]])
+      : [['Poner clave a la carpeta', () => setFolderKey(id)]]),
     ['Eliminar carpeta', async () => {
       if ([...S.docs.values()].filter(d => d.type === 'folder' && !d.deleted).length <= 1) { toast('Debe quedar al menos una carpeta'); return; }
       const ns = notesIn(id), kids = childFolders(id), up = parentOf(f);
@@ -1364,7 +1377,7 @@ function folderMenu(id, el) {
         for (const n of ns) { n.deleted = true; await saveDoc(n); }
         for (const k of kids) { if (up) k.parent = up; else delete k.parent; await saveDoc(k); }
       } else if (!confirm('¿Eliminar la carpeta "' + f.name + '"?')) return;
-      f.deleted = true; await saveDoc(f);
+      f.deleted = true; await saveDoc(f); fkBioDrop(id);
       await remotePurge([id, ...ns.map(n => n.id)]);
       if (S.view === 'list' && S.folder === id) { S.folder = up || ([...S.docs.values()].find(d => d.type === 'folder' && !d.deleted) || {}).id; renderList(); } else renderFolders();
       toast('Carpeta eliminada');
@@ -1480,11 +1493,134 @@ async function pintarMiniaturas() {
     try { const b = await loadBlob(el.dataset.blob); if (!b) continue; const im = document.createElement('img'); im.src = URL.createObjectURL(new Blob([b.bytes], { type: b.mime })); el.appendChild(im); } catch (e) {}
   }
 }
+/* ---------- Huella para abrir carpetas con clave (solo APK) ----------
+   La huella solo ABRE: la clave de la carpeta no cambia ni se borra, y la carpeta se vuelve a
+   cerrar al salir de la app como siempre. Si el no tiene la huella activada en Notas, todo sigue
+   pidiendo la clave como hoy (Toby, 2026-12-27: "ponerle huella a la nota bloqueada tambien
+   aprobado"). La clave de la carpeta se guarda cifrada con la llave de la app y solo se suelta
+   despues de que Android confirme la huella. */
+const FKB = 'fkbio.';
+const fkBioHas = fid => { try { return !!localStorage.getItem(FKB + fid); } catch (e) { return false; } };
+async function fkBioSave(fid, pw) { try { localStorage.setItem(FKB + fid, b64(await encBytes(te.encode(String(pw))))); return true; } catch (e) { return false; } }
+async function fkBioRead(fid) { try { const v = localStorage.getItem(FKB + fid); if (!v) return null; return td.decode(await decBytes(unb64(v))); } catch (e) { return null; } }
+function fkBioDrop(fid) { try { localStorage.removeItem(FKB + fid); } catch (e) {} }
+function fkBioDropAll() { try { for (const k of Object.keys(localStorage)) if (k.indexOf(FKB) === 0) localStorage.removeItem(k); } catch (e) {} }
+/* Al cambiar la contrasena de la app se vuelven a cifrar las claves guardadas para la huella. */
+async function rekeyFolderBio(oldKey) {
+  for (const k of Object.keys(localStorage)) {
+    if (k.indexOf(FKB) !== 0) continue;
+    try { const pw = td.decode(await decBytes(unb64(localStorage.getItem(k)), oldKey)); localStorage.setItem(k, b64(await encBytes(te.encode(pw)))); }
+    catch (e) { localStorage.removeItem(k); }
+  }
+}
+async function openFolderWithBio(fid) {
+  if (!bioOn() || !fkBioHas(fid)) return false;
+  const f = S.docs.get(fid); if (!f || !f.lk) return true;
+  let r;
+  if (window.AndroidBridge && AndroidBridge.bioUnlockFor) r = await bioCall('bioUnlockFor', 'Abrir "' + (f.name || '') + '" con la huella');
+  else r = await bioCall('bioUnlock');
+  if (!r.ok) {
+    if (r.p === 'invalid') { try { AndroidBridge.bioClear(); } catch (e) {} fkBioDropAll(); bioUi(); toast('Tus huellas cambiaron. Abre con la clave y vuelve a activar la huella'); }
+    return false;
+  }
+  const pw = await fkBioRead(fid); if (!pw) return false;
+  if (await unlockFolder(fid, pw)) return true;
+  fkBioDrop(fid); toast('La clave de esta carpeta cambió. Escríbela una vez y vuelve a poner la huella');
+  return false;
+}
+/* ---------- Nota con clave propia (Toby, 2026-12-27: "y poder bloquear tambien una... carpeta no solo la nota") ----------
+   Misma idea que la carpeta: la nota se guarda cifrada con su clave (enc2) y su titulo y su texto
+   quedan fuera de la vista, de la lista y del buscador hasta que se abra con la clave o la huella.
+   La huella solo abre; la clave de la nota no cambia ni se borra. */
+async function unlockNote(id, pw) {
+  const n = S.docs.get(id); if (!n || !n.lk) return true;
+  try { const key = (await derive(pw, unb64(n.lk.s))).key; const t = td.decode(await decWith(key, unb64(n.lk.c))); if (t !== 'notas-nota-ok') return false; NK.set(id, key); }
+  catch (e) { return false; }
+  delete n._lk;
+  const r = await DB.get('docs', id); if (r) S.docs.set(id, await adopt(await decJSON(r.enc)));
+  if (S.view === 'list') renderList();
+  return true;
+}
+async function openNoteWithBio(id) {
+  if (!bioOn() || !fkBioHas('n.' + id)) return false;
+  const n = S.docs.get(id); if (!n || !n.lk) return true;
+  let r;
+  if (window.AndroidBridge && AndroidBridge.bioUnlockFor) r = await bioCall('bioUnlockFor', 'Abrir una nota con la huella');
+  else r = await bioCall('bioUnlock');
+  if (!r.ok) {
+    if (r.p === 'invalid') { try { AndroidBridge.bioClear(); } catch (e) {} fkBioDropAll(); bioUi(); toast('Tus huellas cambiaron. Abre con la clave y vuelve a activar la huella'); }
+    return false;
+  }
+  const pw = await fkBioRead('n.' + id); if (!pw) return false;
+  if (await unlockNote(id, pw)) return true;
+  fkBioDrop('n.' + id); toast('La clave de esta nota cambió. Escríbela una vez y vuelve a poner la huella');
+  return false;
+}
+async function offerNoteBio(id, pw) {
+  if (!bioOn() || fkBioHas('n.' + id)) return false;
+  const n = S.docs.get(id); if (!n || !n.lk) return false;
+  return new Promise(res => {
+    sheet('Abrir con la huella', ['La próxima vez puedes abrir esta nota con tu huella, sin escribir su clave.', 'Su clave no cambia: si la huella falla, la cancelas o el teléfono no la tiene, la escribes como siempre.'], [['Sí, con la huella', async () => { const ok = await fkBioSave('n.' + id, pw); toast(ok ? 'Listo: esta nota abre con la huella' : 'No se pudo guardar la huella'); res(ok); }], ['Ahora no', () => res(false)]]);
+  });
+}
+async function promptUnlockNote(id) {
+  const n = S.docs.get(id); if (!n) return false;
+  if (!n.lk) return true;
+  if (NK.has(id)) return true;
+  /* Primero la huella, si el la tiene activada y ya la puso para esta nota. */
+  if (bioOn() && fkBioHas('n.' + id) && await openNoteWithBio(id)) return true;
+  for (let i = 0; i < 5; i++) {
+    const pw = await dialog('Clave de la nota bloqueada' + (i ? ' (incorrecta, otra vez)' : ''), '', true); if (pw === null) return false;
+    if (await unlockNote(id, pw)) { await offerNoteBio(id, pw); return true; }
+  }
+  toast('Clave incorrecta'); return false;
+}
+async function setNoteKey(id) {
+  const n = S.docs.get(id); if (!n || n.lk) return;
+  if (n._lk) { toast('Abre la carpeta con su clave para ponerle clave a esta nota'); return; }
+  const a = await dialog('Clave nueva para la nota "' + (n.title || 'Sin título') + '" (mínimo 6 caracteres)', '', true); if (a === null) return;
+  if (a.length < 6) { toast('Muy corta: mínimo 6 caracteres'); return; }
+  const b = await dialog('Repite la clave', '', true); if (b === null) return; if (a !== b) { toast('No coinciden. No se puso clave'); return; }
+  if (!confirm('Si olvidas esta clave NO hay forma de recuperar esta nota (ni con la contraseña de la app ni con la llave de recuperación). ¿Poner la clave?')) return;
+  await flushSave();
+  const salt = crypto.getRandomValues(new Uint8Array(16)); const key = (await derive(a, salt)).key;
+  const chk = await encWith(key, te.encode('notas-nota-ok'));
+  NK.set(id, key); n.lk = {s: b64(salt), c: b64(chk)};
+  try { await saveDoc(n); } catch (e) { NK.delete(id); delete n.lk; toast('No se pudo poner la clave: ' + (e && e.message || e)); return; }
+  /* Se cierra en el acto: desde aqui la nota pide su clave o la huella, como la carpeta. */
+  NK.delete(id);
+  const r = await DB.get('docs', id); if (r) S.docs.set(id, await adopt(await decJSON(r.enc)));
+  if (S.cur && S.cur.id === id) { S.cur = null; show('list'); }
+  refreshLists(); toast('Nota con clave. Pide su clave o la huella para abrirla');
+  await offerNoteBio(id, a);
+}
+async function removeNoteKey(id) {
+  const n = S.docs.get(id); if (!n || !n.lk) return;
+  if (n._lk && !(await promptUnlockNote(id))) return;
+  const n2 = S.docs.get(id); if (!n2 || !n2.lk) return;
+  const key = NK.get(id); if (!key) { toast('Abre la nota con su clave para quitársela'); return; }
+  if (!confirm('¿Quitar la clave de la nota "' + (n2.title || 'Sin título') + '"? Quedará sin clave extra.')) return;
+  await flushSave();
+  delete n2.lk; delete n2._lk; NK.delete(id); fkBioDrop('n.' + id);
+  try { await saveDoc(n2, {plain: true}); } catch (e) { n2.lk = n.lk; toast('No se pudo quitar la clave: ' + (e && e.message || e)); return; }
+  refreshLists(); toast('Clave de la nota quitada');
+}
+/* Despues de escribir la clave una vez, se le ofrece la huella para las proximas. */
+async function offerFolderBio(fid, pw) {
+  if (!bioOn() || fkBioHas(fid)) return false;
+  const f = S.docs.get(fid); if (!f || !f.lk) return false;
+  return new Promise(res => {
+    sheet('Abrir con la huella', ['La próxima vez puedes abrir la carpeta "' + (f.name || '') + '" con tu huella, sin escribir su clave.', 'Su clave no cambia: si la huella falla, la cancelas o el teléfono no la tiene, la escribes como siempre.'], [['Sí, con la huella', async () => { const ok = await fkBioSave(fid, pw); toast(ok ? 'Listo: esta carpeta abre con la huella' : 'No se pudo guardar la huella'); res(ok); }], ['Ahora no', () => res(false)]]);
+  });
+}
 async function promptUnlock(fid) {
   const f = S.docs.get(fid); if (!f || !f.lk) return true; if (FK.has(fid)) return true;
+  /* Primero la huella, si el la tiene activada y ya la puso para esta carpeta. Si falla, se
+     cancela o el telefono no la tiene, sigue la clave como siempre. */
+  if (bioOn() && fkBioHas(fid) && await openFolderWithBio(fid)) return true;
   for (let i = 0; i < 5; i++) {
     const pw = await dialog('Clave de la carpeta "' + f.name + '"' + (i ? ' (incorrecta, otra vez)' : ''), '', true); if (pw === null) return false;
-    if (await unlockFolder(fid, pw)) return true;
+    if (await unlockFolder(fid, pw)) { await offerFolderBio(fid, pw); return true; }
   }
   toast('Clave incorrecta'); return false;
 }
@@ -1515,6 +1651,8 @@ async function setFolderKey(fid) {
   try { await saveDoc(f); for (const n of notes) { for (const id of blobIdsOf(n.html)) await wrapBlob(id, key); await saveDoc(n); n.updated = n.updated; } }
   catch (e) { toast('No se pudo poner la clave: ' + (e && e.message || e)); return; }
   refreshLists(); renderFolders(); toast('Carpeta con clave. Queda abierta hasta que cierres la app');
+  /* Si tiene la huella activada en Notas, se le ofrece abrirla con la huella desde ya. */
+  await offerFolderBio(fid, a);
 }
 async function removeFolderKey(fid) {
   const f = S.docs.get(fid); const key = FK.get(fid); if (!f || !f.lk || !key) return;
@@ -1522,13 +1660,13 @@ async function removeFolderKey(fid) {
   await flushSave();
   const notes = [...S.docs.values()].filter(d => d.type === 'note' && d.folder === fid);
   if (notes.some(n => n._lk)) { toast('Hay notas que no se pudieron abrir'); return; }
-  try { for (const n of notes) { for (const id of blobIdsOf(n.html)) await unwrapBlob(id, key); await saveDoc(n, {plain: true}); } f.lk = null; delete f.lk; await saveDoc(f); FK.delete(fid); }
+  try { for (const n of notes) { for (const id of blobIdsOf(n.html)) await unwrapBlob(id, key); await saveDoc(n, {plain: true}); } f.lk = null; delete f.lk; await saveDoc(f); FK.delete(fid); fkBioDrop(fid); }
   catch (e) { toast('No se pudo quitar la clave: ' + (e && e.message || e)); return; }
   refreshLists(); renderFolders(); toast('Clave quitada');
 }
 async function moveNote(id, el) {
   let n = S.docs.get(id); if (!n) return;
-  if (n._lk) { if (!(await promptUnlock(n.folder))) return; n = S.docs.get(id); if (!n || n._lk) return; }
+  if (n._lk) { const ok = n.lk ? await promptUnlockNote(id) : await promptUnlock(n.folder); if (!ok) return; n = S.docs.get(id); if (!n || n._lk) return; }
   const fs = [...S.docs.values()].filter(d => d.type === 'folder' && !d.deleted && d.id !== n.folder); if (!fs.length) { toast('No hay otra carpeta'); return; }
   const rc = (el || document.body).getBoundingClientRect();
   fs.sort((a, b) => folderPath(a.id).map(x => x.name).join(' / ').localeCompare(folderPath(b.id).map(x => x.name).join(' / '), 'es'));
@@ -1578,7 +1716,9 @@ function noteMenu(id, el) {
     {t: n.pinned ? 'Desfijar' : 'Fijar', ic: ICO_PIN, fn: async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }},
     {t: 'Compartir', ic: ICO_SHARE, fn: () => shareNote(id)}
   ]};
-  const items = n.deleted ? [['Restaurar nota', async () => { n.deleted = false; { const fo = S.docs.get(n.folder); if (!fo || fo.deleted) { const lf = [...S.docs.values()].find(d => d.type === 'folder' && !d.deleted); if (lf) n.folder = lf.id; } } await saveDoc(n); refreshLists(); toast('Nota restaurada'); }], ['Borrar definitivamente', () => purgeNote(id), 'red']] : [[`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Compartir', () => shareNote(id)], ['Renombrar', () => renameNote(n)], ['Cambiar icono', async () => { const cur=n.icon||(emojiSpan(n.title||'')||{text:''}).text; const v=await pickIcon('Elige un icono', cur); if(v===null) return; setNoteIcon(n,v); await saveDoc(n); refreshLists(); toast(v?'Icono cambiado':'Icono quitado'); }], ['Mover a carpeta…', () => moveNote(id, el)], [n.pinned ? 'Desfijar' : 'Fijar nota', async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }], ['Historial de cambios', () => instHistory(n)], ['Eliminar nota', async () => { if (!confirm('¿Eliminar la nota "' + (n.title || 'Sin título') + '"? Quedará en Eliminadas.')) return; n.deleted = true; await saveDoc(n); refreshLists(); toast('Nota eliminada'); }, 'red']];
+  const items = n.deleted ? [['Restaurar nota', async () => { n.deleted = false; { const fo = S.docs.get(n.folder); if (!fo || fo.deleted) { const lf = [...S.docs.values()].find(d => d.type === 'folder' && !d.deleted); if (lf) n.folder = lf.id; } } await saveDoc(n); refreshLists(); toast('Nota restaurada'); }], ['Borrar definitivamente', () => purgeNote(id), 'red']] : [[`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Compartir', () => shareNote(id)], ['Renombrar', () => renameNote(n)], ['Cambiar icono', async () => { const cur=n.icon||(emojiSpan(n.title||'')||{text:''}).text; const v=await pickIcon('Elige un icono', cur); if(v===null) return; setNoteIcon(n,v); await saveDoc(n); refreshLists(); toast(v?'Icono cambiado':'Icono quitado'); }], ['Mover a carpeta…', () => moveNote(id, el)], ...(n.lk
+      ? [...(n._lk && bioOn() && fkBioHas('n.' + id) ? [['Abrir con la huella', () => promptUnlockNote(id)]] : [['Abrir con la clave', () => promptUnlockNote(id)]]), ['Quitar clave de la nota', () => removeNoteKey(id)]]
+      : [['Poner clave a la nota', () => setNoteKey(id)]]), [n.pinned ? 'Desfijar' : 'Fijar nota', async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }], ['Historial de cambios', () => instHistory(n)], ['Eliminar nota', async () => { if (!confirm('¿Eliminar la nota "' + (n.title || 'Sin título') + '"? Quedará en Eliminadas.')) return; n.deleted = true; await saveDoc(n); refreshLists(); toast('Nota eliminada'); }, 'red']];
   /* Portada en el menu de tres puntos de la nota (Toby, 2026-12-27): el la busca aqui, no en
      la hoja de herramientas. Nombre claro: "Poner portada" si no tiene; si ya tiene,
      "Cambiar portada" y "Quitar portada". */
@@ -2659,7 +2799,7 @@ async function quitarPortadaDeNota(id) {
 function titleFit() { const t = $('#title'); if (!t) return; t.style.height = 'auto'; const lh = parseFloat(getComputedStyle(t).lineHeight) || 36; t.style.height = Math.min(t.scrollHeight + 2, Math.round(lh * 4.4)) + 'px'; }
 window.addEventListener('resize', () => { if (S.view === 'editor') titleFit(); });
 async function openNote(id) {
-  { const n0 = S.docs.get(id); if (n0 && n0._lk) { if (!(await promptUnlock(n0.folder))) return; } }
+  { const n0 = S.docs.get(id); if (n0 && n0._lk) { const ok = n0.lk ? await promptUnlockNote(id) : await promptUnlock(n0.folder); if (!ok) return; } }
   const n = S.docs.get(id); if (!n || n._lk) return; S_HL.mode = null; S.cur = n; $('#title').value = n.title || ''; titleFit(); $('#noteicon').textContent = n.icon || '＋'; doc().innerHTML = n.html || '<p><br></p>'; decorate();
   renderTags();
   const f = S.docs.get(n.folder); $('#edfolder').textContent = f ? f.name : 'Notas'; $('#eddate').textContent = (f && f.name ? f.name + ' · ' : '') + new Date(n.updated).toLocaleString('es', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'});
