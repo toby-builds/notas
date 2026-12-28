@@ -63,8 +63,8 @@ jobs:
           set -e
           F=app/build.gradle.kts
           sed -i 's/applicationId = "com.toby.notas.prueba"/applicationId = "com.toby.notas.portada"/' "$F"
-          sed -i 's/versionCode = 110/versionCode = 117/' "$F"
-          sed -i 's/versionName = "0.110"/versionName = "0.117"/' "$F"
+          sed -i 's/versionCode = 110/versionCode = 118/' "$F"
+          sed -i 's/versionName = "0.110"/versionName = "0.118"/' "$F"
           M=app/src/main/AndroidManifest.xml
           sed -i 's/android:label="Notas prueba"/android:label="Notas portada"/' "$M"
           # El proveedor de fotos lleva el nombre del paquete dentro. Si se queda con el de la
@@ -123,7 +123,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/apkrama" && mkdir -p "$RUNNER_TEMP/apkrama"
           cp "$APK" "$RUNNER_TEMP/apkrama/notas-portada.apk"
           HUELLA=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | grep -m1 'SHA-256' | sed 's/.*digest: //')
-          printf 'Notas portada: version de prueba de la portada opcion A.\nPaquete com.toby.notas.portada (se instala al lado de Notas, no la pisa).\nVersion 0.117.\nCompilada por GitHub Actions, corrida %s.\nCertificado de firma SHA-256: %s\n' "$GITHUB_RUN_ID" "$HUELLA" > "$RUNNER_TEMP/apkrama/LEEME.txt"
+          printf 'Notas portada: version de prueba de la portada opcion A.\nPaquete com.toby.notas.portada (se instala al lado de Notas, no la pisa).\nVersion 0.118.\nCompilada por GitHub Actions, corrida %s.\nCertificado de firma SHA-256: %s\n' "$GITHUB_RUN_ID" "$HUELLA" > "$RUNNER_TEMP/apkrama/LEEME.txt"
           cd "$RUNNER_TEMP/apkrama"
           git init -q -b apk-portada
           git -c user.name='toby-builds' -c user.email='370488376+toby-builds@users.noreply.github.com' add -A
