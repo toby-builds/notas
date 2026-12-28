@@ -56,6 +56,8 @@ const net = {
 
 /* ---------- Carpetas con clave propia ---------- */
 const FK = new Map();
+/* Claves de las notas con clave propia que estan abiertas en esta sesion. */
+const NK = new Map();
 async function encWith(key, u8) { const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, u8)); const o = new Uint8Array(12 + ct.length); o.set(iv); o.set(ct, 12); return o; }
 async function decWith(key, o) { return new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: o.slice(0, 12)}, key, o.slice(12))); }
 const stripRt = d => { const o = Object.assign({}, d); delete o._lk; delete o._dec; delete o.vers; return o; };
@@ -64,7 +66,8 @@ async function wrapBlob(id, key) { const r = await DB.get('blobs', id); if (!r |
 async function unwrapBlob(id, key) { const r = await DB.get('blobs', id); if (!r || !r.fk) return; const inner = await decBytes(r.enc); r.enc = await encBytes(await decWith(key, inner)); delete r.fk; r.ts = Date.now(); await DB.put('blobs', r); await enqueue('blob', id); }
 async function adopt(obj) {
   if (obj && obj.type === 'note' && obj.enc2) {
-    const key = FK.get(obj.folder);
+    /* Nota con clave propia: manda su clave; si no tiene, la de la carpeta (Toby, 2026-12-27). */
+    const key = obj.lk ? NK.get(obj.id) : FK.get(obj.folder);
     if (key) { try { const sec = JSON.parse(td.decode(await decWith(key, unb64(obj.enc2)))); Object.assign(obj, sec); delete obj.enc2; obj._dec = true; return obj; } catch (e) {} }
     obj._lk = true;
   }
@@ -72,10 +75,14 @@ async function adopt(obj) {
 }
 async function toStore(d, plain) {
   if (d.type !== 'note' || plain) return stripRt(d);
-  const f = S.docs.get(d.folder);
-  if (!f || !f.lk) return stripRt(d);
   if (d._lk) return stripRt(d);
-  const key = FK.get(f.id); if (!key) throw new Error('Carpeta bloqueada');
+  /* La clave de la nota, si la tiene, manda; si no, la de su carpeta. */
+  const f = S.docs.get(d.folder);
+  const key = d.lk ? NK.get(d.id) : ((f && f.lk) ? FK.get(f.id) : null);
+  if (!key) {
+    if (d.lk || (f && f.lk)) throw new Error('Nota bloqueada');
+    return stripRt(d);
+  }
   const o = stripRt(d); o.enc2 = b64(await encWith(key, te.encode(JSON.stringify({title: d.title || '', html: d.html || '', icon: d.icon || ''}))));
   o.title = 'Nota bloqueada'; o.html = ''; o.icon = ''; return o;
 }
@@ -135,7 +142,7 @@ async function autoPurge() {
 setInterval(() => { if (Date.now() - lastPurge > 3600000 || !lastPurge) autoPurge().catch(() => {}); }, 20000);
 async function purgeNote(id) {
   const n = S.docs.get(id); if (!n || !n.deleted) return;
-  if (n._lk) { toast('Desbloquea la carpeta para borrarla definitivamente'); return; }
+  if (n._lk) { toast(n.lk ? 'Desbloquea la nota para borrarla definitivamente' : 'Desbloquea la carpeta para borrarla definitivamente'); return; }
   if (!confirm('¿Borrar definitivamente "' + (n.title || 'Sin título') + '"? No se puede recuperar, y también se borra del servidor.')) return;
   await purgeDocs([id]); refreshLists(); toast('Nota borrada definitivamente');
 }
@@ -781,7 +788,7 @@ function shareNoteAttachments(t, text, att) {
 }
 async function shareNote(id) {
   const n = S.docs.get(id); if (!n) return;
-  if (n._lk) { toast('Abre la carpeta con su clave para compartir'); return; }
+  if (n._lk) { toast(n.lk ? 'Abre la nota con su clave para compartir' : 'Abre la carpeta con su clave para compartir'); return; }
   if (S.cur && S.cur.id === id) await flushSave();
   const t = (n.title || '').trim() || 'Nota';
   const text = noteShareText(n, t);
@@ -1141,6 +1148,7 @@ async function rekeyAll(n1, rk, opts = {}) {
     throw e;
   }
   KEY = nk.key; AUTH = nk.auth;
+  await rekeyFolderBio(oldKey);
   if (CFG.server && !opts.keepRec) { const was = localStorage.getItem('notas.inst') === 'on'; try { await net.fetch('/inst/revoke', {method: 'POST', headers: {'content-type': 'application/json'}, body: '{}'}); } catch (e) {} instSet('off'); if (was) setTimeout(() => toast('Instinct perdió el acceso (cambió la clave). Reconéctalo en Ajustes'), 2500); }
   if (CFG.server) { for (const r of nd) await DB.put('queue', {kind: 'doc', id: r.id, t: Date.now(), tries: 0}); for (const r of nb) await DB.put('queue', {kind: 'blob', id: r.id, t: Date.now(), tries: 0}); await countPending(); kick(); }
   if (remOn()) { try { AndroidBridge.remSave(n1); } catch (e) {} }
@@ -1229,7 +1237,7 @@ function show(v) {
 window.addEventListener('popstate', () => { if (!KEY) return; const h = location.hash.slice(1) || 'lock'; if (h !== S.view && ['folders', 'list', 'editor'].includes(h)) { if (S.view === 'editor') flushSave(); setView(h); if (h === 'list') renderList(); if (h === 'folders') renderFolders(); } });
 window.notasBack = () => { if (document.querySelector('#fmtcard')) { document.querySelectorAll('#fmtcard').forEach(e => e.remove()); return true; } if (!$('#dialog').classList.contains('hidden')) { $('#dlgcancel').click(); return true; } if (!$('#menu').classList.contains('hidden') || !$('#panel').classList.contains('hidden')) { closeMenus(); return true; } if (S.view === 'editor' && salirDelBloque()) return true; if (S.view === 'editor') { flushSave(); show('list'); return true; } if (S.view === 'list') { show('folders'); return true; } return false; };
 const LOCKMSG = 'Usa tu contraseña de siempre. Es una sola y con ella abres tus notas en cualquier teléfono.';
-function lockApp() { try { AndroidBridge.shareClean(); } catch (e) {} flushSave(); KEY = null; AUTH = null; FK.clear(); S.docs.clear(); S.cur = null; $('#pw2').classList.add('hidden'); $('#pw2').value = ''; $('#pw').value = ''; $('#lockmsg').textContent = LOCKMSG; try { localStorage.setItem('manualLock', '1'); } catch (e) {} $('#lockerr').textContent = ''; show('lock'); bioUi(); }
+function lockApp() { try { AndroidBridge.shareClean(); } catch (e) {} flushSave(); KEY = null; AUTH = null; FK.clear(); NK.clear(); S.docs.clear(); S.cur = null; $('#pw2').classList.add('hidden'); $('#pw2').value = ''; $('#pw').value = ''; $('#lockmsg').textContent = LOCKMSG; try { localStorage.setItem('manualLock', '1'); } catch (e) {} $('#lockerr').textContent = ''; show('lock'); bioUi(); }
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.add('hidden'), 2500); }
 function dialog(title, val = '', secret = false) { return new Promise(res => { $('#dlgtitle').textContent = title; const i = $('#dlginput'); i.type = secret ? 'password' : 'text'; i.value = val; $('#dialog').classList.remove('hidden'); setTimeout(() => i.focus(), 50); const done = v => { $('#dialog').classList.add('hidden'); i.type = 'text'; i.value = ''; $('#dlgok').onclick = $('#dlgcancel').onclick = null; res(v); }; $('#dlgok').onclick = () => done(i.value); $('#dlgcancel').onclick = () => done(null); }); }
 
@@ -1312,7 +1320,7 @@ function renderFolders() {
   for (const x of foldersAll()) { const f = S.docs.get(x.id); if (f) rows.push({ id: x.id, name: f.name, ic: fic(f.icon), lvl: x.lvl, f }); }
   $('#folderlist').innerHTML = rows.map(r => {
     const kids = r.f ? childFolders(r.id).length : 0, open = FEXP.has(r.id);
-    const ic = r.ic === '@all' ? `<span class="fi">${FSVG}</span>` : r.ic === '@trash' ? `<span class="fi gray">${TSVG}</span>` : r.ic ? `<span class="emo">${esc(r.ic)}</span>` : `<span class="fi">${FSVG}</span>`;
+    const ic = iconoCarpeta(r);
     const tail = kids ? `<button class="fexp" data-x="${r.id}" aria-label="${open ? 'Ocultar las subcarpetas' : 'Mostrar las subcarpetas'}" aria-expanded="${open ? 'true' : 'false'}">${open ? '▾' : '▸'}</button>` : '<span class="ch">›</span>';
     return `<div class="row2" data-f="${r.id}"${r.lvl ? ` style="padding-left:${16 + r.lvl * 26}px"` : ''}>${ic}<span class="nm">${(r.f && r.f.pinned) ? PINSVG : ''}${esc(r.name)}${(r.f && r.f.lk) ? ' ' + LSVG : ''}${(r.f && isLocalDoc(r.f)) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(r.id).length}</span>${(r.id !== 'all' && r.id !== 'trash') ? '<button class="fdots" aria-label="Opciones de la carpeta">⋯</button>' : ''}${tail}</div>`;
   }).join('');
@@ -1340,15 +1348,24 @@ function renderFolders() {
     r.addEventListener('pointerdown', e => { if (e.target.closest('.fdots')) return; r._lp = false; t = setTimeout(() => { r._lp = true; folderMenu(id, r); }, 550); }); ['pointerup', 'pointerleave', 'pointermove'].forEach(ev => r.addEventListener(ev, () => clearTimeout(t)));
     r.addEventListener('contextmenu', e => { e.preventDefault(); folderMenu(id, r); });
   });
+  pintarFotosCarpetas('#folderlist');
 }
 function folderMenu(id, el) {
   const f = S.docs.get(id); const rc = el.getBoundingClientRect();
-  menu([[`Solo en este teléfono${isLocalDoc(f) ? '<b class="mk">✓</b>' : ''}`, () => toggleFolderLocal(f)], ['Nueva subcarpeta', async () => { const v = await dialog('Nombre de la subcarpeta'); if (v && v.trim()) { await saveDoc({id: uid(), type: 'folder', name: v.trim(), icon: '', created: Date.now(), parent: id}); FEXP.add(id); renderFolders(); toast('Subcarpeta creada'); } }], ['Cambiar icono', async () => { const v = await pickIcon('Elige un icono', f.icon || ''); if (v !== null) { f.icon = v; f.iconPicked = !!v; await saveDoc(f); renderFolders(); } }], ['Renombrar', async () => { const v = await dialog('Nombre', f.name); if (v && v.trim()) { f.name = v.trim(); await saveDoc(f); renderFolders(); if (S.view === 'list') renderList(); } }],
+  menu([[`Solo en este teléfono${isLocalDoc(f) ? '<b class="mk">✓</b>' : ''}`, () => toggleFolderLocal(f)], ['Nueva subcarpeta', async () => { const v = await dialog('Nombre de la subcarpeta'); if (v && v.trim()) { await saveDoc({id: uid(), type: 'folder', name: v.trim(), icon: '', created: Date.now(), parent: id}); FEXP.add(id); renderFolders(); toast('Subcarpeta creada'); } }], ['Cambiar icono', async () => { const v = await pickIcon('Elige un icono', f.icon || ''); if (v !== null) { f.icon = v; f.iconPicked = !!v; await saveDoc(f); renderFolders(); } }],
+    [f.photo ? 'Cambiar foto' : 'Poner foto', () => elegirFotoCarpeta(f)],
+    ...(f.photo ? [['Quitar foto', () => quitarFotoCarpeta(f)]] : []),
+    ['Renombrar', async () => { const v = await dialog('Nombre', f.name); if (v && v.trim()) { f.name = v.trim(); await saveDoc(f); renderFolders(); if (S.view === 'list') renderList(); } }],
 
     ['Compartir la carpeta', () => shareFolder(id)],
     [f.pinned ? 'Desfijar carpeta' : 'Fijar carpeta', async () => { f.pinned = !f.pinned; await saveDoc(f); renderFolders(); if (S.view === 'list') renderList(); toast(f.pinned ? 'Carpeta fijada' : 'Carpeta desfijada'); }],
     ['Mover a otra carpeta…', () => moveFolder(id, el)],
-    ...(f.lk ? (FK.has(id) ? [['Bloquear ahora', () => relockFolder(id)], ['Quitar la clave de la carpeta', () => removeFolderKey(id)]] : [['Abrir con la clave', () => promptUnlock(id).then(ok => ok && renderFolders())]]) : [['Poner clave a la carpeta', () => setFolderKey(id)]]),
+    /* Carpeta con clave: si el ya le puso la huella, se abre con la huella; la clave sigue ahi
+       como respaldo y se puede quitar la huella de esta carpeta cuando el quiera (Toby, 2026-12-27). */
+    ...(f.lk ? (FK.has(id)
+      ? [['Bloquear ahora', () => relockFolder(id)], ['Quitar la clave de la carpeta', () => removeFolderKey(id)], ...(fkBioHas(id) ? [['Quitar la huella de esta carpeta', () => { fkBioDrop(id); toast('Esta carpeta volverá a pedir su clave'); }]] : [])]
+      : [...(bioOn() && fkBioHas(id) ? [['Abrir con la huella', () => promptUnlock(id).then(ok => ok && renderFolders())]] : []), ['Abrir con la clave', () => promptUnlock(id).then(ok => ok && renderFolders())]])
+      : [['Poner clave a la carpeta', () => setFolderKey(id)]]),
     ['Eliminar carpeta', async () => {
       if ([...S.docs.values()].filter(d => d.type === 'folder' && !d.deleted).length <= 1) { toast('Debe quedar al menos una carpeta'); return; }
       const ns = notesIn(id), kids = childFolders(id), up = parentOf(f);
@@ -1360,7 +1377,7 @@ function folderMenu(id, el) {
         for (const n of ns) { n.deleted = true; await saveDoc(n); }
         for (const k of kids) { if (up) k.parent = up; else delete k.parent; await saveDoc(k); }
       } else if (!confirm('¿Eliminar la carpeta "' + f.name + '"?')) return;
-      f.deleted = true; await saveDoc(f);
+      f.deleted = true; await saveDoc(f); fkBioDrop(id);
       await remotePurge([id, ...ns.map(n => n.id)]);
       if (S.view === 'list' && S.folder === id) { S.folder = up || ([...S.docs.values()].find(d => d.type === 'folder' && !d.deleted) || {}).id; renderList(); } else renderFolders();
       toast('Carpeta eliminada');
@@ -1413,6 +1430,21 @@ function cutText(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); if (!s
 const FOLD_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.6A2.6 2.6 0 0 1 5.6 5h3.7l2 2.6h6.1A2.6 2.6 0 0 1 20 10.2v6.2A2.6 2.6 0 0 1 17.4 19H5.6A2.6 2.6 0 0 1 3 16.4z"/></svg>';
 function noteFolderName(n) { const f = S.docs.get(n.folder || n.parent); return f && f.type === 'folder' ? f.name : ''; }
 function noteThumbBlob(n) { const h = n.html || ''; if (!/class="imgb/.test(h)) return ''; const m = /class="imgb[^"]*" data-blob="([^"]+)"/.exec(h); return m ? m[1] : ''; }
+/* La miniatura de la lista es la PORTADA de la nota y nada mas (Toby, 2026-12-27: "si no hay
+   portada aqui, no deberia ver aca... si aqui sale una portada deberia aparecer adentro").
+   Con portada puesta manda esa foto; si el le dio Quitar portada la fila no lleva imagen; si
+   no tiene ninguna foto tampoco, y la nota se ve como una nota normal, con su emoji. La imagen
+   de la carpeta ya no se usa de miniatura: es solo el dibujo de la carpeta en su lista. */
+function portadaBlobDeNota(n) {
+  const h = (n && n.html) || '';
+  if (!/class="imgb/.test(h)) return '';
+  const d = document.createElement('div'); d.innerHTML = h;
+  const c = d.querySelector('.imgb.cover[data-blob]');
+  if (c) return c.getAttribute('data-blob') || '';
+  if (notaPortadaOff(n)) return '';
+  const p = d.querySelector('.imgb[data-blob]');
+  return p ? (p.getAttribute('data-blob') || '') : '';
+}
 function textoPlano(html) {
   const t = String(html || '').replace(/<(br|\/div|\/p|\/li|\/h[1-6]|\/tr)[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ');
   const d = document.createElement('div'); d.innerHTML = t;
@@ -1429,10 +1461,14 @@ function hlEsc(text, q) {
 }
 function noteRowHtml(n) {
   if (n._lk) return `<div class="nrow" data-n="${n.id}"><button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${LSVG} Nota bloqueada</b><div class="nmeta">${fdate(n.updated)}</div></div></div>`;
-  const blob = noteThumbBlob(n);
+  /* La miniatura de la fila es la portada de la nota y nada mas: sin portada la fila va sin
+     imagen, como una nota normal (Toby, 2026-12-27). */
+  const blob = portadaBlobDeNota(n);
   const fol = noteFolderName(n);
   const snip = cutText(textoPlano(n.html), 44);
-  return `<div class="nrow" data-n="${n.id}"><button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${n.pinned ? PINSVG : ''}${n.icon ? esc(n.icon) + ' ' : ''}${hlEsc(n.title || 'Sin título', HLQ)}</b><div class="nmeta">${fdate(n.updated)}${snip ? '&nbsp;·&nbsp;' + hlEsc(snip, HLQ) : ''}</div><div class="nfold">${FOLD_SVG}${esc(fol || 'Notas')}${isLocalDoc(n) ? '<span class="nloc">' + PH_SVG + '</span>' : ''}</div></div>${blob ? `<div class="nthumb" data-blob="${blob}"></div>` : ''}</div>`;
+  /* La miniatura va a la IZQUIERDA del titulo, como en la referencia que el aprobo. */
+  const thumb = blob ? `<div class="nthumb" data-blob="${blob}"></div>` : '';
+  return `<div class="nrow" data-n="${n.id}">${thumb}<button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${n.pinned ? PINSVG : ''}${n.icon ? esc(n.icon) + ' ' : ''}${hlEsc(n.title || 'Sin título', HLQ)}</b><div class="nmeta">${fdate(n.updated)}${snip ? '&nbsp;·&nbsp;' + hlEsc(snip, HLQ) : ''}</div><div class="nfold">${FOLD_SVG}${esc(fol || 'Notas')}${isLocalDoc(n) ? '<span class="nloc">' + PH_SVG + '</span>' : ''}</div></div></div>`;
 }
 function noteRows(list) { return list.length ? list.map(noteRowHtml).join('') : '<div class="empty">Sin notas</div>'; }
 function gruposDeNotas(list) {
@@ -1457,11 +1493,134 @@ async function pintarMiniaturas() {
     try { const b = await loadBlob(el.dataset.blob); if (!b) continue; const im = document.createElement('img'); im.src = URL.createObjectURL(new Blob([b.bytes], { type: b.mime })); el.appendChild(im); } catch (e) {}
   }
 }
+/* ---------- Huella para abrir carpetas con clave (solo APK) ----------
+   La huella solo ABRE: la clave de la carpeta no cambia ni se borra, y la carpeta se vuelve a
+   cerrar al salir de la app como siempre. Si el no tiene la huella activada en Notas, todo sigue
+   pidiendo la clave como hoy (Toby, 2026-12-27: "ponerle huella a la nota bloqueada tambien
+   aprobado"). La clave de la carpeta se guarda cifrada con la llave de la app y solo se suelta
+   despues de que Android confirme la huella. */
+const FKB = 'fkbio.';
+const fkBioHas = fid => { try { return !!localStorage.getItem(FKB + fid); } catch (e) { return false; } };
+async function fkBioSave(fid, pw) { try { localStorage.setItem(FKB + fid, b64(await encBytes(te.encode(String(pw))))); return true; } catch (e) { return false; } }
+async function fkBioRead(fid) { try { const v = localStorage.getItem(FKB + fid); if (!v) return null; return td.decode(await decBytes(unb64(v))); } catch (e) { return null; } }
+function fkBioDrop(fid) { try { localStorage.removeItem(FKB + fid); } catch (e) {} }
+function fkBioDropAll() { try { for (const k of Object.keys(localStorage)) if (k.indexOf(FKB) === 0) localStorage.removeItem(k); } catch (e) {} }
+/* Al cambiar la contrasena de la app se vuelven a cifrar las claves guardadas para la huella. */
+async function rekeyFolderBio(oldKey) {
+  for (const k of Object.keys(localStorage)) {
+    if (k.indexOf(FKB) !== 0) continue;
+    try { const pw = td.decode(await decBytes(unb64(localStorage.getItem(k)), oldKey)); localStorage.setItem(k, b64(await encBytes(te.encode(pw)))); }
+    catch (e) { localStorage.removeItem(k); }
+  }
+}
+async function openFolderWithBio(fid) {
+  if (!bioOn() || !fkBioHas(fid)) return false;
+  const f = S.docs.get(fid); if (!f || !f.lk) return true;
+  let r;
+  if (window.AndroidBridge && AndroidBridge.bioUnlockFor) r = await bioCall('bioUnlockFor', 'Abrir "' + (f.name || '') + '" con la huella');
+  else r = await bioCall('bioUnlock');
+  if (!r.ok) {
+    if (r.p === 'invalid') { try { AndroidBridge.bioClear(); } catch (e) {} fkBioDropAll(); bioUi(); toast('Tus huellas cambiaron. Abre con la clave y vuelve a activar la huella'); }
+    return false;
+  }
+  const pw = await fkBioRead(fid); if (!pw) return false;
+  if (await unlockFolder(fid, pw)) return true;
+  fkBioDrop(fid); toast('La clave de esta carpeta cambió. Escríbela una vez y vuelve a poner la huella');
+  return false;
+}
+/* ---------- Nota con clave propia (Toby, 2026-12-27: "y poder bloquear tambien una... carpeta no solo la nota") ----------
+   Misma idea que la carpeta: la nota se guarda cifrada con su clave (enc2) y su titulo y su texto
+   quedan fuera de la vista, de la lista y del buscador hasta que se abra con la clave o la huella.
+   La huella solo abre; la clave de la nota no cambia ni se borra. */
+async function unlockNote(id, pw) {
+  const n = S.docs.get(id); if (!n || !n.lk) return true;
+  try { const key = (await derive(pw, unb64(n.lk.s))).key; const t = td.decode(await decWith(key, unb64(n.lk.c))); if (t !== 'notas-nota-ok') return false; NK.set(id, key); }
+  catch (e) { return false; }
+  delete n._lk;
+  const r = await DB.get('docs', id); if (r) S.docs.set(id, await adopt(await decJSON(r.enc)));
+  if (S.view === 'list') renderList();
+  return true;
+}
+async function openNoteWithBio(id) {
+  if (!bioOn() || !fkBioHas('n.' + id)) return false;
+  const n = S.docs.get(id); if (!n || !n.lk) return true;
+  let r;
+  if (window.AndroidBridge && AndroidBridge.bioUnlockFor) r = await bioCall('bioUnlockFor', 'Abrir una nota con la huella');
+  else r = await bioCall('bioUnlock');
+  if (!r.ok) {
+    if (r.p === 'invalid') { try { AndroidBridge.bioClear(); } catch (e) {} fkBioDropAll(); bioUi(); toast('Tus huellas cambiaron. Abre con la clave y vuelve a activar la huella'); }
+    return false;
+  }
+  const pw = await fkBioRead('n.' + id); if (!pw) return false;
+  if (await unlockNote(id, pw)) return true;
+  fkBioDrop('n.' + id); toast('La clave de esta nota cambió. Escríbela una vez y vuelve a poner la huella');
+  return false;
+}
+async function offerNoteBio(id, pw) {
+  if (!bioOn() || fkBioHas('n.' + id)) return false;
+  const n = S.docs.get(id); if (!n || !n.lk) return false;
+  return new Promise(res => {
+    sheet('Abrir con la huella', ['La próxima vez puedes abrir esta nota con tu huella, sin escribir su clave.', 'Su clave no cambia: si la huella falla, la cancelas o el teléfono no la tiene, la escribes como siempre.'], [['Sí, con la huella', async () => { const ok = await fkBioSave('n.' + id, pw); toast(ok ? 'Listo: esta nota abre con la huella' : 'No se pudo guardar la huella'); res(ok); }], ['Ahora no', () => res(false)]]);
+  });
+}
+async function promptUnlockNote(id) {
+  const n = S.docs.get(id); if (!n) return false;
+  if (!n.lk) return true;
+  if (NK.has(id)) return true;
+  /* Primero la huella, si el la tiene activada y ya la puso para esta nota. */
+  if (bioOn() && fkBioHas('n.' + id) && await openNoteWithBio(id)) return true;
+  for (let i = 0; i < 5; i++) {
+    const pw = await dialog('Clave de la nota bloqueada' + (i ? ' (incorrecta, otra vez)' : ''), '', true); if (pw === null) return false;
+    if (await unlockNote(id, pw)) { await offerNoteBio(id, pw); return true; }
+  }
+  toast('Clave incorrecta'); return false;
+}
+async function setNoteKey(id) {
+  const n = S.docs.get(id); if (!n || n.lk) return;
+  if (n._lk) { toast('Abre la carpeta con su clave para ponerle clave a esta nota'); return; }
+  const a = await dialog('Clave nueva para la nota "' + (n.title || 'Sin título') + '" (mínimo 6 caracteres)', '', true); if (a === null) return;
+  if (a.length < 6) { toast('Muy corta: mínimo 6 caracteres'); return; }
+  const b = await dialog('Repite la clave', '', true); if (b === null) return; if (a !== b) { toast('No coinciden. No se puso clave'); return; }
+  if (!confirm('Si olvidas esta clave NO hay forma de recuperar esta nota (ni con la contraseña de la app ni con la llave de recuperación). ¿Poner la clave?')) return;
+  await flushSave();
+  const salt = crypto.getRandomValues(new Uint8Array(16)); const key = (await derive(a, salt)).key;
+  const chk = await encWith(key, te.encode('notas-nota-ok'));
+  NK.set(id, key); n.lk = {s: b64(salt), c: b64(chk)};
+  try { await saveDoc(n); } catch (e) { NK.delete(id); delete n.lk; toast('No se pudo poner la clave: ' + (e && e.message || e)); return; }
+  /* Se cierra en el acto: desde aqui la nota pide su clave o la huella, como la carpeta. */
+  NK.delete(id);
+  const r = await DB.get('docs', id); if (r) S.docs.set(id, await adopt(await decJSON(r.enc)));
+  if (S.cur && S.cur.id === id) { S.cur = null; show('list'); }
+  refreshLists(); toast('Nota con clave. Pide su clave o la huella para abrirla');
+  await offerNoteBio(id, a);
+}
+async function removeNoteKey(id) {
+  const n = S.docs.get(id); if (!n || !n.lk) return;
+  if (n._lk && !(await promptUnlockNote(id))) return;
+  const n2 = S.docs.get(id); if (!n2 || !n2.lk) return;
+  const key = NK.get(id); if (!key) { toast('Abre la nota con su clave para quitársela'); return; }
+  if (!confirm('¿Quitar la clave de la nota "' + (n2.title || 'Sin título') + '"? Quedará sin clave extra.')) return;
+  await flushSave();
+  delete n2.lk; delete n2._lk; NK.delete(id); fkBioDrop('n.' + id);
+  try { await saveDoc(n2, {plain: true}); } catch (e) { n2.lk = n.lk; toast('No se pudo quitar la clave: ' + (e && e.message || e)); return; }
+  refreshLists(); toast('Clave de la nota quitada');
+}
+/* Despues de escribir la clave una vez, se le ofrece la huella para las proximas. */
+async function offerFolderBio(fid, pw) {
+  if (!bioOn() || fkBioHas(fid)) return false;
+  const f = S.docs.get(fid); if (!f || !f.lk) return false;
+  return new Promise(res => {
+    sheet('Abrir con la huella', ['La próxima vez puedes abrir la carpeta "' + (f.name || '') + '" con tu huella, sin escribir su clave.', 'Su clave no cambia: si la huella falla, la cancelas o el teléfono no la tiene, la escribes como siempre.'], [['Sí, con la huella', async () => { const ok = await fkBioSave(fid, pw); toast(ok ? 'Listo: esta carpeta abre con la huella' : 'No se pudo guardar la huella'); res(ok); }], ['Ahora no', () => res(false)]]);
+  });
+}
 async function promptUnlock(fid) {
   const f = S.docs.get(fid); if (!f || !f.lk) return true; if (FK.has(fid)) return true;
+  /* Primero la huella, si el la tiene activada y ya la puso para esta carpeta. Si falla, se
+     cancela o el telefono no la tiene, sigue la clave como siempre. */
+  if (bioOn() && fkBioHas(fid) && await openFolderWithBio(fid)) return true;
   for (let i = 0; i < 5; i++) {
     const pw = await dialog('Clave de la carpeta "' + f.name + '"' + (i ? ' (incorrecta, otra vez)' : ''), '', true); if (pw === null) return false;
-    if (await unlockFolder(fid, pw)) return true;
+    if (await unlockFolder(fid, pw)) { await offerFolderBio(fid, pw); return true; }
   }
   toast('Clave incorrecta'); return false;
 }
@@ -1492,6 +1651,8 @@ async function setFolderKey(fid) {
   try { await saveDoc(f); for (const n of notes) { for (const id of blobIdsOf(n.html)) await wrapBlob(id, key); await saveDoc(n); n.updated = n.updated; } }
   catch (e) { toast('No se pudo poner la clave: ' + (e && e.message || e)); return; }
   refreshLists(); renderFolders(); toast('Carpeta con clave. Queda abierta hasta que cierres la app');
+  /* Si tiene la huella activada en Notas, se le ofrece abrirla con la huella desde ya. */
+  await offerFolderBio(fid, a);
 }
 async function removeFolderKey(fid) {
   const f = S.docs.get(fid); const key = FK.get(fid); if (!f || !f.lk || !key) return;
@@ -1499,13 +1660,13 @@ async function removeFolderKey(fid) {
   await flushSave();
   const notes = [...S.docs.values()].filter(d => d.type === 'note' && d.folder === fid);
   if (notes.some(n => n._lk)) { toast('Hay notas que no se pudieron abrir'); return; }
-  try { for (const n of notes) { for (const id of blobIdsOf(n.html)) await unwrapBlob(id, key); await saveDoc(n, {plain: true}); } f.lk = null; delete f.lk; await saveDoc(f); FK.delete(fid); }
+  try { for (const n of notes) { for (const id of blobIdsOf(n.html)) await unwrapBlob(id, key); await saveDoc(n, {plain: true}); } f.lk = null; delete f.lk; await saveDoc(f); FK.delete(fid); fkBioDrop(fid); }
   catch (e) { toast('No se pudo quitar la clave: ' + (e && e.message || e)); return; }
   refreshLists(); renderFolders(); toast('Clave quitada');
 }
 async function moveNote(id, el) {
   let n = S.docs.get(id); if (!n) return;
-  if (n._lk) { if (!(await promptUnlock(n.folder))) return; n = S.docs.get(id); if (!n || n._lk) return; }
+  if (n._lk) { const ok = n.lk ? await promptUnlockNote(id) : await promptUnlock(n.folder); if (!ok) return; n = S.docs.get(id); if (!n || n._lk) return; }
   const fs = [...S.docs.values()].filter(d => d.type === 'folder' && !d.deleted && d.id !== n.folder); if (!fs.length) { toast('No hay otra carpeta'); return; }
   const rc = (el || document.body).getBoundingClientRect();
   fs.sort((a, b) => folderPath(a.id).map(x => x.name).join(' / ').localeCompare(folderPath(b.id).map(x => x.name).join(' / '), 'es'));
@@ -1555,8 +1716,16 @@ function noteMenu(id, el) {
     {t: n.pinned ? 'Desfijar' : 'Fijar', ic: ICO_PIN, fn: async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }},
     {t: 'Compartir', ic: ICO_SHARE, fn: () => shareNote(id)}
   ]};
-  const items = n.deleted ? [['Restaurar nota', async () => { n.deleted = false; { const fo = S.docs.get(n.folder); if (!fo || fo.deleted) { const lf = [...S.docs.values()].find(d => d.type === 'folder' && !d.deleted); if (lf) n.folder = lf.id; } } await saveDoc(n); refreshLists(); toast('Nota restaurada'); }], ['Borrar definitivamente', () => purgeNote(id), 'red']] : [[`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Compartir', () => shareNote(id)], ['Renombrar', () => renameNote(n)], ['Cambiar icono', async () => { const cur=n.icon||(emojiSpan(n.title||'')||{text:''}).text; const v=await pickIcon('Elige un icono', cur); if(v===null) return; setNoteIcon(n,v); await saveDoc(n); refreshLists(); toast(v?'Icono cambiado':'Icono quitado'); }], ['Mover a carpeta…', () => moveNote(id, el)], [n.pinned ? 'Desfijar' : 'Fijar nota', async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }], ['Historial de cambios', () => instHistory(n)], ['Eliminar nota', async () => { if (!confirm('¿Eliminar la nota "' + (n.title || 'Sin título') + '"? Quedará en Eliminadas.')) return; n.deleted = true; await saveDoc(n); refreshLists(); toast('Nota eliminada'); }, 'red']];
-  menu(n.deleted ? items : [filaN, ...items], rc.right - 200, rc.bottom - 10);
+  const items = n.deleted ? [['Restaurar nota', async () => { n.deleted = false; { const fo = S.docs.get(n.folder); if (!fo || fo.deleted) { const lf = [...S.docs.values()].find(d => d.type === 'folder' && !d.deleted); if (lf) n.folder = lf.id; } } await saveDoc(n); refreshLists(); toast('Nota restaurada'); }], ['Borrar definitivamente', () => purgeNote(id), 'red']] : [[`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Compartir', () => shareNote(id)], ['Renombrar', () => renameNote(n)], ['Cambiar icono', async () => { const cur=n.icon||(emojiSpan(n.title||'')||{text:''}).text; const v=await pickIcon('Elige un icono', cur); if(v===null) return; setNoteIcon(n,v); await saveDoc(n); refreshLists(); toast(v?'Icono cambiado':'Icono quitado'); }], ['Mover a carpeta…', () => moveNote(id, el)], ...(n.lk
+      ? [...(n._lk && bioOn() && fkBioHas('n.' + id) ? [['Abrir con la huella', () => promptUnlockNote(id)]] : [['Abrir con la clave', () => promptUnlockNote(id)]]), ['Quitar clave de la nota', () => removeNoteKey(id)]]
+      : [['Poner clave a la nota', () => setNoteKey(id)]]), [n.pinned ? 'Desfijar' : 'Fijar nota', async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }], ['Historial de cambios', () => instHistory(n)], ['Eliminar nota', async () => { if (!confirm('¿Eliminar la nota "' + (n.title || 'Sin título') + '"? Quedará en Eliminadas.')) return; n.deleted = true; await saveDoc(n); refreshLists(); toast('Nota eliminada'); }, 'red']];
+  /* Portada en el menu de tres puntos de la nota (Toby, 2026-12-27): el la busca aqui, no en
+     la hoja de herramientas. Nombre claro: "Poner portada" si no tiene; si ya tiene,
+     "Cambiar portada" y "Quitar portada". */
+  const portadaItems = n.deleted ? [] : (notaTienePortada(n)
+    ? [['Cambiar portada', () => portadaDeNota(id)], ['Quitar portada', () => quitarPortadaDeNota(id), 'red']]
+    : [['Poner portada', () => portadaDeNota(id)]]);
+  menu(n.deleted ? items : [filaN, ...portadaItems, ...items], rc.right - 200, rc.bottom - 10);
 }
 function refreshLists() { if (S.view === 'list') renderList(); if (S.view === 'folders') { renderFolders(); const g = $('#gsearch'); if (g.value) g.oninput({target: g}); } }
 async function deleteCurrentNote() {
@@ -1574,12 +1743,13 @@ function renderList() {
   const sb = $('#sublist');
   if (sb) {
     sb.classList.toggle('hidden', !subs.length);
-    sb.innerHTML = subs.map(x => `<div class="row2" data-f="${x.id}"><span class="fi">${FSVG}</span><span class="nm">${x.pinned ? PINSVG : ''}${esc(x.name)}${x.lk ? ' ' + LSVG : ''}${isLocalDoc(x) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(x.id).length}</span><button class="fdots" aria-label="Opciones de la carpeta">⋯</button><span class="ch">›</span></div>`).join('');
+    sb.innerHTML = subs.map(x => `<div class="row2" data-f="${x.id}">${iconoCarpeta({ f: x, ic: fic(x.icon) })}<span class="nm">${x.pinned ? PINSVG : ''}${esc(x.name)}${x.lk ? ' ' + LSVG : ''}${isLocalDoc(x) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(x.id).length}</span><button class="fdots" aria-label="Opciones de la carpeta">⋯</button><span class="ch">›</span></div>`).join('');
     $$('#sublist .row2').forEach(r => {
       const go = () => { S.folder = r.dataset.f; $('#lsearch').value = ''; renderList(); };
       r.onclick = async e => { if (e.target.closest('.fdots')) return; const ff = S.docs.get(r.dataset.f); if (ff && ff.lk && !FK.has(ff.id)) { if (!(await promptUnlock(ff.id))) return; } go(); };
       const db = r.querySelector('.fdots'); if (db) db.onclick = e => { e.stopPropagation(); folderMenu(r.dataset.f, r); };
     });
+    pintarFotosCarpetas('#sublist');
   }
   const up = (fd && fd.type === 'folder' && f !== 'all' && f !== 'trash') ? parentOf(fd) : null;
   const bf = $('#backfolders'); if (bf) { const et = up ? ((S.docs.get(up) || {}).name || 'Carpetas') : 'Carpetas'; bf.setAttribute('aria-label', 'Volver a ' + et); bf.title = 'Volver a ' + et; }
@@ -1677,6 +1847,7 @@ const ICONS = {
   emoji: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.3 14a4.2 4.2 0 0 0 7.4 0"/><circle cx="9.2" cy="9.9" r=".9" fill="currentColor" stroke="none"/><circle cx="14.8" cy="9.9" r=".9" fill="currentColor" stroke="none"/></svg>',
   link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   img: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="9.8" r="1.7"/><path d="M20.5 16l-5-5-8.5 8.5"/></svg>',
+  portada: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.6" cy="9.4" r="1.6"/><path d="M21 15.5l-5.2-5.2L6.5 19.5"/><path d="M6 7.5h5"/></svg>',
   cam: '<svg viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h2l1.4-2h6.2l1.4 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/></svg>',
   scan: '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>',
   att: '<svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg>',
@@ -1716,7 +1887,7 @@ const ICONS = {
 };
 const TOOLS = [
   ['plus', 'Agregar'], ['slash', 'Menú'], ['pastefmt', 'Pegar con formato'], ['undo', 'Deshacer'], ['check', 'Lista de comprobación'],
-  ['img', 'Imagen'], ['H', 'Encabezado'], ['redo', 'Rehacer'], ['brush', 'Color del texto'],
+  ['img', 'Imagen'], ['portada', 'Portada'], ['H', 'Encabezado'], ['redo', 'Rehacer'], ['brush', 'Color del texto'],
   ['mark', 'Resaltar'], ['tags', 'Etiquetas'], ['date', 'Insertar la fecha'], ['B', 'Negrita'],
   ['I', 'Itálica'], ['U', 'Subrayado'], ['S', 'Tachado'], ['bullet', 'Viñetas'], ['num', 'Lista numérica'],
   ['indent', 'Sangría'], ['outdent', 'Sangría francesa'], ['br', 'Insertar salto de línea'],
@@ -2491,15 +2662,149 @@ function setHighlight(color) {
   S_HL.t = Date.now();
   flattenBg(); onEdit(); markColors(); markActive();
 }
+/* ---------- Portada (opción A) ----------
+   La foto de portada va arriba a todo el ancho, el título se escribe encima de la foto y el
+   texto queda debajo. Mientras se edita, la portada vive en #coverhost (fuera del documento)
+   para que el título pueda quedar encima; al guardar vuelve a ser el primer bloque de la nota,
+   así lo guardado y lo que ve la lista de notas no cambia de forma. */
+/* ---------- Foto de la carpeta ----------
+   La foto de la carpeta es SOLO la que el pone a mano (Toby, 2026-12-27: "si yo no coloco foto,
+   no deberia aparecer foto. Debe salir sin foto porque es nativa... y tampoco tiene la opcion de
+   quitarle la foto a la carpeta"). Antes cada carpeta llevaba una imagen puesta por la app (una
+   por nombre conocido y una general para el resto); eso se quito: sin foto, la carpeta va con su
+   icono de siempre, el emoji que el eligio o el dibujo de carpeta. La foto vive en la carpeta
+   (f.photo = id del blob) y se pone, cambia y quita desde el menu de tres puntos. */
+function iconoCarpeta(r) {
+  if (r.f && r.f.photo) return `<span class="fimg" data-fblob="${esc(r.f.photo)}"></span>`;
+  if (r.ic === '@all') return `<span class="fi">${FSVG}</span>`;
+  if (r.ic === '@trash') return `<span class="fi gray">${TSVG}</span>`;
+  if (r.ic) return `<span class="emo">${esc(r.ic)}</span>`;
+  return `<span class="fi">${FSVG}</span>`;
+}
+/* Las fotos son blobs cifrados: se pintan cuando estan cargadas. Si no esta (sin internet y sin
+   copia en el telefono) la fila vuelve al icono de carpeta en vez de quedar un hueco. */
+async function pintarFotosCarpetas(sel) {
+  for (const el of $$(sel + ' .fimg[data-fblob]')) {
+    if (el.querySelector('img')) continue;
+    try {
+      const b = await loadBlob(el.dataset.fblob);
+      if (!b) { el.className = 'fi'; el.removeAttribute('data-fblob'); el.innerHTML = FSVG; continue; }
+      const im = document.createElement('img'); im.src = URL.createObjectURL(new Blob([b.bytes], { type: b.mime })); el.appendChild(im);
+    } catch (e) {}
+  }
+}
+function elegirFotoCarpeta(f) {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'image/*'; inp.className = 'hidden';
+  document.body.appendChild(inp);
+  inp.onchange = async () => { const file = inp.files && inp.files[0]; inp.remove(); if (file) await ponerFotoCarpeta(f, file); };
+  inp.click();
+}
+async function ponerFotoCarpeta(f, file) {
+  try {
+    const { blob } = await shrinkImage(file);
+    const id = uid();
+    await saveBlob(id, new Uint8Array(await blob.arrayBuffer()), 'image/jpeg', file.name || 'carpeta.jpg');
+    if (isLocalDoc(f)) await unqueueItem('blob', id);   /* carpeta solo en este telefono: su foto tampoco sube */
+    f.photo = id; await saveDoc(f);
+    renderFolders(); if (S.view === 'list') renderList(); toast('Foto de la carpeta puesta');
+  } catch (e) { toast('No pude leer la imagen'); }
+}
+async function quitarFotoCarpeta(f) {
+  if (!f.photo) return;
+  delete f.photo; await saveDoc(f);
+  renderFolders(); if (S.view === 'list') renderList(); toast('Foto de la carpeta quitada');
+}
+/* Portada propia = la foto que el puso (el bloque .imgb.cover de la nota).
+   Portada automatica = la MISMA imagen que la lista muestra de miniatura: la primera foto
+   de la nota y, si no tiene ninguna, la imagen de su carpeta. Asi toda nota abre con su
+   banda de portada, como la referencia que el aprobo, sin tener que poner foto en cada una
+   (Toby, 2026-12-27: "aqui aparece la miniatura, pero adentro no hay portada"). */
+function portadaPropia() { const h = $('#coverhost'); return (h && h.querySelector('.imgb.cover:not(.auto)')) || doc().querySelector('.imgb.cover'); }
+/* Sin portada = el la quito con "Quitar portada": la nota queda limpia aunque tenga fotos y
+   esa decision se recuerda en la nota (n.cover = 'off'), como en la app nativa: la pone
+   cuando el quiere y la quita cuando el quiere (Toby, 2026-12-27). */
+function notaPortadaOff(n) { return !!((n || S.cur || {}).cover === 'off'); }
+function portadaAutoEl() {
+  const n = S.cur; if (!n) return null;
+  if (notaPortadaOff(n)) return null;
+  const live = doc().querySelector('.imgb[data-blob]:not(.cover)');
+  const b = live ? (live.dataset.blob || '') : noteThumbBlob(n);
+  if (!b) return null;   /* sin foto no hay banda, ni la imagen de la carpeta */
+  const d = document.createElement('div'); d.className = 'imgb cover auto';
+  d.dataset.blob = b;
+  return d;
+}
+function portadaEl() { const h = $('#coverhost'); return (h && h.querySelector('.imgb.cover')) || doc().querySelector('.imgb.cover'); }
+function montarPortada() {
+  const host = $('#coverhost'); if (!host) return;
+  const c = doc().querySelector('.imgb.cover');
+  host.innerHTML = '';
+  if (c) host.appendChild(c);
+  else { const a = portadaAutoEl(); if (a) host.appendChild(a); }
+  const hay = !!host.querySelector('.imgb.cover');
+  host.classList.toggle('hidden', !hay);
+  const ed = $('#editor'); if (ed) ed.classList.toggle('conportada', hay);
+  if (hay) { const s = document.createElement('div'); s.className = 'scrim'; const u = document.createElement('div'); u.className = 'scrub'; host.appendChild(s); host.appendChild(u); }
+  /* Si la portada automatica viene de una foto guardada, hay que cargarla ya: si no, queda
+     el hueco vacio hasta reabrir la nota. */
+  const au = host.querySelector('.imgb.cover.auto[data-blob]');
+  if (au && !au.querySelector('img')) hydrateMedia();
+}
+async function quitarPortada() {
+  const n = S.cur; if (!n) return;
+  if (!portadaEl()) { toast('Esta nota no tiene portada'); return; }
+  const c = portadaPropia();
+  n.cover = 'off';                     /* se recuerda: la banda no vuelve sola */
+  if (c) c.remove();
+  montarPortada();
+  n.html = serialize(); n.title = $('#title').value;
+  onEdit(); await saveDoc(n); refreshLists();
+  toast('Portada quitada');
+}
+/* "Poner portada": abre el selector de foto. Si el elige una, esa manda y la nota deja de
+   estar "sin portada" (lo limpia addPhoto). Si cancela, la nota se queda como estaba. */
+function ponerPortada() { const fi = $('#filecover'); if (fi) fi.click(); }
+function portadaMenuItems() {
+  return portadaEl()
+    ? [['Cambiar la imagen', ponerPortada], ['Quitar la portada', quitarPortada, 'red']]
+    : [['Poner una foto de portada', ponerPortada]];
+}
+function portadaMenu() {
+  const b = document.querySelector('#tools button[data-k="portada"]');
+  const rc = b ? b.getBoundingClientRect() : {left: 24, top: 240};
+  menu(portadaMenuItems(), rc.left, Math.max(90, rc.top - 110));
+}
+/* Portada desde el menu de tres puntos de la nota (Toby, 2026-12-27): el la busca ahi.
+   La herramienta Portada de la hoja de herramientas sigue como estaba. */
+function notaTienePortada(n) {
+  if (!n) return false;
+  if (/class="imgb[^"]*\bcover\b/.test(n.html || '')) return true;   /* la foto que el puso */
+  if (notaPortadaOff(n)) return false;                                /* la quito: se queda sin */
+  return !!noteThumbBlob(n);                                          /* la primera foto de la nota */
+}
+function portadaDeNota(id) {
+  const n = S.docs.get(id); if (!n) return;
+  if (S.cur && S.cur.id === id) { ponerPortada(); return; }
+  Promise.resolve(openNote(id)).then(() => setTimeout(ponerPortada, 350));
+}
+async function quitarPortadaDeNota(id) {
+  const n = S.docs.get(id); if (!n) return;
+  if (S.cur && S.cur.id === id) { quitarPortada(); return; }
+  if (!notaTienePortada(n)) { toast('Esta nota no tiene portada'); return; }
+  const d = document.createElement('div'); d.innerHTML = n.html || '';
+  d.querySelectorAll('.imgb.cover').forEach(x => x.remove());
+  n.html = d.innerHTML; n.cover = 'off'; await saveDoc(n); refreshLists(); toast('Portada quitada');
+}
 function titleFit() { const t = $('#title'); if (!t) return; t.style.height = 'auto'; const lh = parseFloat(getComputedStyle(t).lineHeight) || 36; t.style.height = Math.min(t.scrollHeight + 2, Math.round(lh * 4.4)) + 'px'; }
 window.addEventListener('resize', () => { if (S.view === 'editor') titleFit(); });
 async function openNote(id) {
-  { const n0 = S.docs.get(id); if (n0 && n0._lk) { if (!(await promptUnlock(n0.folder))) return; } }
+  { const n0 = S.docs.get(id); if (n0 && n0._lk) { const ok = n0.lk ? await promptUnlockNote(id) : await promptUnlock(n0.folder); if (!ok) return; } }
   const n = S.docs.get(id); if (!n || n._lk) return; S_HL.mode = null; S.cur = n; $('#title').value = n.title || ''; titleFit(); $('#noteicon').textContent = n.icon || '＋'; doc().innerHTML = n.html || '<p><br></p>'; decorate();
   renderTags();
-  const f = S.docs.get(n.folder); $('#edfolder').textContent = f ? f.name : 'Notas'; $('#eddate').textContent = new Date(n.updated).toLocaleString('es', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+  const f = S.docs.get(n.folder); $('#edfolder').textContent = f ? f.name : 'Notas'; $('#eddate').textContent = (f && f.name ? f.name + ' · ' : '') + new Date(n.updated).toLocaleString('es', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   const __sc=document.getElementById('edscroll'); if(__sc) __sc.scrollTop=0;
-  show('editor'); localUi(n); titleFit(); hydrateMedia(); altoDoc(); setTimeout(altoDoc, 120);
+  montarPortada(); show('editor'); localUi(n); titleFit(); hydrateMedia(); altoDoc(); setTimeout(altoDoc, 120);
   /* Nota nueva: el cursor va al titulo de una vez, sin temporizador. Con el temporizador el
      toque ya se habia cerrado y Android no abria el teclado: la nota quedaba sin donde escribir. */
   if (!n.html) { const tt = $('#title'); try { tt.focus({preventScroll: true}); tt.setSelectionRange(0, 0); } catch (e) { tt.focus(); } }
@@ -2529,7 +2834,20 @@ async function newNote() {
   const n = {id: uid(), type: 'note', folder: fid, title: '', html: '', created: Date.now(), updated: Date.now()}; await saveDoc(n); openNote(n.id);
 }
 let saveT = null;
-function onEdit() { clearTimeout(saveT); saveT = setTimeout(flushSave, 700); }
+function onEdit() { clearTimeout(saveT); saveT = setTimeout(flushSave, 700); refrescarPortadaAuto(); }
+/* La portada automatica sigue a la primera foto de la nota: si el pone o quita una foto, la
+   banda de arriba cambia con ella, sin tener que reabrir la nota. */
+function refrescarPortadaAuto() {
+  const host = $('#coverhost'); if (!host || S.view !== 'editor' || !S.cur) return;
+  if (portadaPropia()) return;
+  if (notaPortadaOff(S.cur)) { if (!host.classList.contains('hidden')) montarPortada(); return; }
+  const live = doc().querySelector('.imgb[data-blob]:not(.cover)');
+  const b = live ? (live.dataset.blob || '') : '';
+  const cur = host.querySelector('.imgb.cover.auto');
+  if (!b) { if (cur) montarPortada(); return; }
+  if (cur && (cur.dataset.blob || '') === b) return;
+  montarPortada(); hydrateMedia();
+}
 const OKTAGS = new Set(['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'SPAN', 'FONT', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'HR', 'A', 'TABLE', 'TBODY', 'TR', 'TD', 'MARK', 'BLOCKQUOTE']);
 function clean(node) {
   [...node.childNodes].forEach(ch => {
@@ -2544,7 +2862,13 @@ function clean(node) {
     if (ch.hasAttribute('style')) { const st = ch.style, keepS = []; if (st.color) keepS.push('color:' + st.color); if (st.backgroundColor && !/transparent|rgba\(0, 0, 0, 0\)/.test(st.backgroundColor)) keepS.push('background-color:' + st.backgroundColor); if (keepS.length) ch.setAttribute('style', keepS.join(';')); else ch.removeAttribute('style'); }
   });
 }
-function serialize() { const c = doc().cloneNode(true); stripHits(c); c.querySelectorAll('.bm,.imgb img,.audio *').forEach(x => x.remove()); c.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable')); c.querySelectorAll('.arrow').forEach(x => x.remove()); c.querySelectorAll('.tblwrap').forEach(w => { const t = w.querySelector('table'); w.replaceWith(t); }); clean(c); return c.innerHTML.replace(/\u200b/g, ''); }
+function serialize() { const c = doc().cloneNode(true);
+  /* La portada vive fuera del documento mientras se edita (en #coverhost), para que el
+     titulo pueda quedar encima de la foto. Al guardar vuelve a ser el primer bloque. */
+  const hc = $('#coverhost') ? $('#coverhost').querySelector('.imgb.cover:not(.auto)') : null;
+  c.querySelectorAll('.imgb.cover').forEach(x => x.remove());
+  if (hc) c.prepend(hc.cloneNode(true));
+  stripHits(c); c.querySelectorAll('.bm,.imgb img,.audio *').forEach(x => x.remove()); c.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable')); c.querySelectorAll('.arrow').forEach(x => x.remove()); c.querySelectorAll('.tblwrap').forEach(w => { const t = w.querySelector('table'); w.replaceWith(t); }); clean(c); return c.innerHTML.replace(/\u200b/g, ''); }
 async function flushSave() {
   clearTimeout(saveT); if (!S.cur || !KEY) return; const n = S.cur;
   const html = serialize(), title = $('#title').value;
@@ -2843,6 +3167,7 @@ async function runTool(k) {
   if (k === 'att' || k === 'plus') { insertSheet(); return; }
   if (k === 'slash') { toolsSheet(); return; }
   if (k === 'rec') { $('#micbtn').click(); return; }
+  if (k === 'portada') { portadaMenu(); return; }
   if (k === 'tags') { await editTags(); return; }
   if (k === 'pastefmt') { await pegarConFormato(); return; }
   if (k === 'date') { doc().focus(); document.execCommand('insertText', false, new Date().toLocaleDateString('es', {day: 'numeric', month: 'long', year: 'numeric'})); onEdit(); return; }
@@ -2991,7 +3316,7 @@ async function addPhoto(f, kind) {
     const {blob} = await shrinkImage(f); const id = uid(); await saveBlob(id, new Uint8Array(await blob.arrayBuffer()), 'image/jpeg', f.name);
     const d = document.createElement('div'); d.className = 'imgb' + (kind === 'cover' ? ' cover' : ''); d.dataset.blob = id; d.dataset.name = f.name || 'foto.jpg'; d.dataset.size = blob.size; if (kind !== 'cover') d.dataset.cam = '1';
     d.innerHTML = kind === 'cover' ? '' : `<div class="cap2">${esc(d.dataset.name)} · ${dlSize(blob.size)} (original ${dlSize(f.size)})</div>`;
-    if (kind === 'cover') { doc().querySelectorAll('.imgb.cover').forEach(x => x.remove()); doc().prepend(d); onEdit(); } else insertBlock(d);
+    if (kind === 'cover') { if (S.cur) delete S.cur.cover; doc().querySelectorAll('.imgb.cover').forEach(x => x.remove()); doc().prepend(d); montarPortada(); onEdit(); } else insertBlock(d);
     hydrateMedia(); toast('Imagen reducida a ' + dlSize(blob.size)); window.__lastImg = {orig: f.size, now: blob.size, kind};
     if (kind !== 'cover') { OCR_SRC.set(id, f); runOcr(); }
   } catch (er) { toast('No pude leer la imagen'); }
@@ -3013,13 +3338,22 @@ window.__runOcr = runOcr;
 $('#fileimg').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addPhoto(f, 'img'); };
 $('#filecam').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addPhoto(f, 'cam'); };
 $('#filecover').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addPhoto(f, 'cover'); };
+/* Tocar la foto de portada abre el mismo menú que la herramienta Portada. */
+{ const host = $('#coverhost');
+  if (host) host.addEventListener('click', e => {
+    if (!e.target.closest('.imgb.cover')) return;
+    const rc = e.target.getBoundingClientRect();
+    menu(portadaMenuItems(), rc.left + 40, rc.top + 60);
+  });
+}
 
 $('#fileany').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; const id = uid(); await saveBlob(id, new Uint8Array(await f.arrayBuffer()), f.type || 'application/octet-stream', f.name);
   const d = document.createElement('div'); d.className = 'filec'; d.dataset.blob = id; d.dataset.name = f.name; d.dataset.size = f.size; d.dataset.mime = f.type; d.innerHTML = `<i></i><b>${esc(f.name)}</b><small>${dlSize(f.size)}</small>`; insertBlock(d);
 };
 async function hydrateMedia() {
-  for (const d of doc().querySelectorAll('.imgb[data-blob]')) { if (d.querySelector('img')) continue; const b = await loadBlob(d.dataset.blob); const im = document.createElement('img'); if (b) im.src = URL.createObjectURL(new Blob([b.bytes], {type: b.mime})); else im.alt = 'Imagen aún no descargada (sin internet)'; d.prepend(im); }
+  const portada = $('#coverhost') ? [...$('#coverhost').querySelectorAll('.imgb[data-blob]')] : [];
+  for (const d of [...doc().querySelectorAll('.imgb[data-blob]'), ...portada]) { if (d.querySelector('img')) continue; const b = await loadBlob(d.dataset.blob); const im = document.createElement('img'); if (b) im.src = URL.createObjectURL(new Blob([b.bytes], {type: b.mime})); else im.alt = 'Imagen aún no descargada (sin internet)'; d.prepend(im); }
   for (const a of doc().querySelectorAll('.audio[data-blob]')) { if (!a.querySelector('.play')) a.innerHTML = `<span class="play"></span><span class="bars"></span><span class="dur">${fmtT(+a.dataset.dur || 0)}</span>`; a.contentEditable = 'false'; }
   for (const a of doc().querySelectorAll('.audio[data-blob]')) { if (+a.dataset.dur > 0) continue; const bb = await loadBlob(a.dataset.blob); if (!bb) continue; try { const au = new Audio(); au.preload = 'metadata'; au.src = URL.createObjectURL(new Blob([bb.bytes], {type: bb.mime})); await new Promise(r => { au.onloadedmetadata = r; au.onerror = r; setTimeout(r, 2500); }); if (au.duration && isFinite(au.duration) && au.duration > 0) { a.dataset.dur = au.duration.toFixed(1); const dd = a.querySelector('.dur'); if (dd) dd.textContent = fmtT(au.duration); onEdit(); } } catch (e) {} }
   for (const a of doc().querySelectorAll('.audio[data-blob]')) paintAttName(a);
@@ -3109,6 +3443,9 @@ $('#notemenu').onclick = e => { if (!S.cur) return; const rc = e.currentTarget.g
     {t: n.pinned ? 'Desfijar' : 'Fijar', ic: ICO_PIN, fn: async () => { n.pinned = !n.pinned; await saveDoc(n); refreshLists(); toast(n.pinned ? 'Nota fijada' : 'Nota desfijada'); }},
     {t: 'Compartir', ic: ICO_SHARE, fn: () => $('#sharenote').click()}
   ]}, [`Solo en este teléfono${isLocalDoc(n) ? '<b class="mk">✓</b>' : ''}`, () => toggleNoteLocal(n)], ['Renombrar', () => renameNote(n)]];
+  /* Portada tambien en el menu de tres puntos de la nota abierta (Toby, 2026-12-27). */
+  if (portadaEl()) { items.push(['Cambiar portada', ponerPortada], ['Quitar portada', quitarPortada, 'red']); }
+  else items.push(['Poner portada', ponerPortada]);
   if (n.by === 'instinct' && !n.seen) items.push(['Deshacer cambio de Instinct', () => instUndo(n)]);
   items.push(['Historial de cambios', () => instHistory(n)]);
   items.push(['Cambiar el icono de la nota', () => $('#noteicon').click()]);
