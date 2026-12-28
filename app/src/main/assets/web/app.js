@@ -1414,6 +1414,21 @@ function cutText(s, n) { s = String(s || '').replace(/\s+/g, ' ').trim(); if (!s
 const FOLD_SVG='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.6A2.6 2.6 0 0 1 5.6 5h3.7l2 2.6h6.1A2.6 2.6 0 0 1 20 10.2v6.2A2.6 2.6 0 0 1 17.4 19H5.6A2.6 2.6 0 0 1 3 16.4z"/></svg>';
 function noteFolderName(n) { const f = S.docs.get(n.folder || n.parent); return f && f.type === 'folder' ? f.name : ''; }
 function noteThumbBlob(n) { const h = n.html || ''; if (!/class="imgb/.test(h)) return ''; const m = /class="imgb[^"]*" data-blob="([^"]+)"/.exec(h); return m ? m[1] : ''; }
+/* La miniatura de la lista es la PORTADA de la nota y nada mas (Toby, 2026-12-27: "si no hay
+   portada aqui, no deberia ver aca... si aqui sale una portada deberia aparecer adentro").
+   Con portada puesta manda esa foto; si el le dio Quitar portada la fila no lleva imagen; si
+   no tiene ninguna foto tampoco, y la nota se ve como una nota normal, con su emoji. La imagen
+   de la carpeta ya no se usa de miniatura: es solo el dibujo de la carpeta en su lista. */
+function portadaBlobDeNota(n) {
+  const h = (n && n.html) || '';
+  if (!/class="imgb/.test(h)) return '';
+  const d = document.createElement('div'); d.innerHTML = h;
+  const c = d.querySelector('.imgb.cover[data-blob]');
+  if (c) return c.getAttribute('data-blob') || '';
+  if (notaPortadaOff(n)) return '';
+  const p = d.querySelector('.imgb[data-blob]');
+  return p ? (p.getAttribute('data-blob') || '') : '';
+}
 function textoPlano(html) {
   const t = String(html || '').replace(/<(br|\/div|\/p|\/li|\/h[1-6]|\/tr)[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ');
   const d = document.createElement('div'); d.innerHTML = t;
@@ -1430,15 +1445,13 @@ function hlEsc(text, q) {
 }
 function noteRowHtml(n) {
   if (n._lk) return `<div class="nrow" data-n="${n.id}"><button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${LSVG} Nota bloqueada</b><div class="nmeta">${fdate(n.updated)}</div></div></div>`;
-  const blob = noteThumbBlob(n);
+  /* La miniatura de la fila es la portada de la nota y nada mas: sin portada la fila va sin
+     imagen, como una nota normal (Toby, 2026-12-27). */
+  const blob = portadaBlobDeNota(n);
   const fol = noteFolderName(n);
-  /* La miniatura de la lista es la misma foto de la nota: si tiene portada (o cualquier foto
-     dentro), sale esa; si todavia no tiene ninguna, sale la imagen de su carpeta. Al cambiar
-     la portada cambia la miniatura, porque las dos leen el mismo bloque guardado. */
-  const fimg = carpetaImg(fol);
   const snip = cutText(textoPlano(n.html), 44);
   /* La miniatura va a la IZQUIERDA del titulo, como en la referencia que el aprobo. */
-  const thumb = blob ? `<div class="nthumb" data-blob="${blob}"></div>` : `<div class="nthumb nph"><img src="${fimg}" alt=""></div>`;
+  const thumb = blob ? `<div class="nthumb" data-blob="${blob}"></div>` : '';
   return `<div class="nrow" data-n="${n.id}">${thumb}<button class="ndots" aria-label="Opciones de la nota">⋯</button><div class="ncol"><b>${n.pinned ? PINSVG : ''}${n.icon ? esc(n.icon) + ' ' : ''}${hlEsc(n.title || 'Sin título', HLQ)}</b><div class="nmeta">${fdate(n.updated)}${snip ? '&nbsp;·&nbsp;' + hlEsc(snip, HLQ) : ''}</div><div class="nfold">${FOLD_SVG}${esc(fol || 'Notas')}${isLocalDoc(n) ? '<span class="nloc">' + PH_SVG + '</span>' : ''}</div></div></div>`;
 }
 function noteRows(list) { return list.length ? list.map(noteRowHtml).join('') : '<div class="empty">Sin notas</div>'; }
