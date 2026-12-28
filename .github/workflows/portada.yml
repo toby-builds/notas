@@ -66,9 +66,16 @@ jobs:
           sed -i 's/versionName = "0.110"/versionName = "0.111"/' "$F"
           M=app/src/main/AndroidManifest.xml
           sed -i 's/android:label="Notas prueba"/android:label="Notas portada"/' "$M"
+          # El proveedor de fotos lleva el nombre del paquete dentro. Si se queda con el de la
+          # app de Toby, Android no deja instalar esta al lado (misma autoridad) y la camara
+          # escribiria en la otra app.
+          sed -i 's/com\.toby\.notas\.prueba\.photos/com.toby.notas.portada.photos/g' "$M"
+          sed -i 's/com\.toby\.notas\.prueba\.photos/com.toby.notas.portada.photos/g' app/src/main/java/app/avisos/notas/MainActivity.java
           echo "--- paquete:"; grep -E 'applicationId|versionCode|versionName' "$F"
           echo "--- nombre:"; grep -E 'android:label' "$M"
+          echo "--- proveedor de fotos:"; grep -n 'photos' "$M" app/src/main/java/app/avisos/notas/MainActivity.java | head -5
           grep -q 'com.toby.notas.portada' "$F" || { echo 'No quedo el paquete aparte'; exit 1; }
+          ! grep -rq 'com.toby.notas.prueba.photos' "$M" app/src/main/java/app/avisos/notas/MainActivity.java || { echo 'Quedo el proveedor con el nombre viejo'; exit 1; }
 
       - name: Llave de firma
         env:
