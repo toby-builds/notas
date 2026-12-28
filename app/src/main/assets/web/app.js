@@ -1312,7 +1312,8 @@ function renderFolders() {
   for (const x of foldersAll()) { const f = S.docs.get(x.id); if (f) rows.push({ id: x.id, name: f.name, ic: fic(f.icon), lvl: x.lvl, f }); }
   $('#folderlist').innerHTML = rows.map(r => {
     const kids = r.f ? childFolders(r.id).length : 0, open = FEXP.has(r.id);
-    const ic = r.ic === '@all' ? `<span class="fi">${FSVG}</span>` : r.ic === '@trash' ? `<span class="fi gray">${TSVG}</span>` : r.ic ? `<span class="emo">${esc(r.ic)}</span>` : `<span class="fi">${FSVG}</span>`;
+    const cimg = r.f ? carpetaImg(r.name) : '';
+    const ic = cimg ? `<span class="fimg"><img src="${cimg}" alt=""></span>` : r.ic === '@all' ? `<span class="fi">${FSVG}</span>` : r.ic === '@trash' ? `<span class="fi gray">${TSVG}</span>` : r.ic ? `<span class="emo">${esc(r.ic)}</span>` : `<span class="fi">${FSVG}</span>`;
     const tail = kids ? `<button class="fexp" data-x="${r.id}" aria-label="${open ? 'Ocultar las subcarpetas' : 'Mostrar las subcarpetas'}" aria-expanded="${open ? 'true' : 'false'}">${open ? '▾' : '▸'}</button>` : '<span class="ch">›</span>';
     return `<div class="row2" data-f="${r.id}"${r.lvl ? ` style="padding-left:${16 + r.lvl * 26}px"` : ''}>${ic}<span class="nm">${(r.f && r.f.pinned) ? PINSVG : ''}${esc(r.name)}${(r.f && r.f.lk) ? ' ' + LSVG : ''}${(r.f && isLocalDoc(r.f)) ? ' ' + PHS : ''}</span><span class="ct">${subtreeNotes(r.id).length}</span>${(r.id !== 'all' && r.id !== 'trash') ? '<button class="fdots" aria-label="Opciones de la carpeta">⋯</button>' : ''}${tail}</div>`;
   }).join('');
@@ -1677,6 +1678,7 @@ const ICONS = {
   emoji: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.3 14a4.2 4.2 0 0 0 7.4 0"/><circle cx="9.2" cy="9.9" r=".9" fill="currentColor" stroke="none"/><circle cx="14.8" cy="9.9" r=".9" fill="currentColor" stroke="none"/></svg>',
   link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
   img: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="9.8" r="1.7"/><path d="M20.5 16l-5-5-8.5 8.5"/></svg>',
+  portada: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.6" cy="9.4" r="1.6"/><path d="M21 15.5l-5.2-5.2L6.5 19.5"/><path d="M6 7.5h5"/></svg>',
   cam: '<svg viewBox="0 0 24 24"><path d="M3.5 8.5a2 2 0 0 1 2-2h2l1.4-2h6.2l1.4 2h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.6"/></svg>',
   scan: '<svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M8 9h8M8 12h8M8 15h5"/></svg>',
   att: '<svg viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></svg>',
@@ -1716,7 +1718,7 @@ const ICONS = {
 };
 const TOOLS = [
   ['plus', 'Agregar'], ['slash', 'Menú'], ['pastefmt', 'Pegar con formato'], ['undo', 'Deshacer'], ['check', 'Lista de comprobación'],
-  ['img', 'Imagen'], ['H', 'Encabezado'], ['redo', 'Rehacer'], ['brush', 'Color del texto'],
+  ['img', 'Imagen'], ['portada', 'Portada'], ['H', 'Encabezado'], ['redo', 'Rehacer'], ['brush', 'Color del texto'],
   ['mark', 'Resaltar'], ['tags', 'Etiquetas'], ['date', 'Insertar la fecha'], ['B', 'Negrita'],
   ['I', 'Itálica'], ['U', 'Subrayado'], ['S', 'Tachado'], ['bullet', 'Viñetas'], ['num', 'Lista numérica'],
   ['indent', 'Sangría'], ['outdent', 'Sangría francesa'], ['br', 'Insertar salto de línea'],
@@ -2491,15 +2493,47 @@ function setHighlight(color) {
   S_HL.t = Date.now();
   flattenBg(); onEdit(); markColors(); markActive();
 }
+/* ---------- Portada (opción A) ----------
+   La foto de portada va arriba a todo el ancho, el título se escribe encima de la foto y el
+   texto queda debajo. Mientras se edita, la portada vive en #coverhost (fuera del documento)
+   para que el título pueda quedar encima; al guardar vuelve a ser el primer bloque de la nota,
+   así lo guardado y lo que ve la lista de notas no cambia de forma. */
+const CARPETAS_IMG = {fe: 'carpetas/fe.jpg', personal: 'carpetas/personal.jpg', cuentas: 'carpetas/cuentas.jpg', proyectos: 'carpetas/proyectos.jpg'};
+function carpetaImg(nombre) {
+  const k = fold(String(nombre || '')).replace(/[^a-z0-9]/g, '');
+  return CARPETAS_IMG[k] || '';
+}
+function portadaEl() { const h = $('#coverhost'); return (h && h.querySelector('.imgb.cover')) || doc().querySelector('.imgb.cover'); }
+function montarPortada() {
+  const host = $('#coverhost'); if (!host) return;
+  const c = doc().querySelector('.imgb.cover');
+  host.innerHTML = '';
+  if (c) host.appendChild(c);
+  const hay = !!host.querySelector('.imgb.cover');
+  host.classList.toggle('hidden', !hay);
+  const ed = $('#editor'); if (ed) ed.classList.toggle('conportada', hay);
+  if (hay) { const s = document.createElement('div'); s.className = 'scrim'; const u = document.createElement('div'); u.className = 'scrub'; host.appendChild(s); host.appendChild(u); }
+}
+function quitarPortada() {
+  const c = portadaEl(); if (!c) { toast('Esta nota no tiene portada'); return; }
+  c.remove(); montarPortada(); onEdit(); toast('Portada quitada');
+}
+function portadaMenu() {
+  const c = portadaEl();
+  if (!c) { $('#filecover').click(); return; }
+  const b = document.querySelector('#tools button[data-k="portada"]');
+  const rc = b ? b.getBoundingClientRect() : {left: 24, top: 240};
+  menu([['Cambiar la imagen', () => $('#filecover').click()], ['Quitar la portada', quitarPortada, 'red']], rc.left, Math.max(90, rc.top - 110));
+}
 function titleFit() { const t = $('#title'); if (!t) return; t.style.height = 'auto'; const lh = parseFloat(getComputedStyle(t).lineHeight) || 36; t.style.height = Math.min(t.scrollHeight + 2, Math.round(lh * 4.4)) + 'px'; }
 window.addEventListener('resize', () => { if (S.view === 'editor') titleFit(); });
 async function openNote(id) {
   { const n0 = S.docs.get(id); if (n0 && n0._lk) { if (!(await promptUnlock(n0.folder))) return; } }
   const n = S.docs.get(id); if (!n || n._lk) return; S_HL.mode = null; S.cur = n; $('#title').value = n.title || ''; titleFit(); $('#noteicon').textContent = n.icon || '＋'; doc().innerHTML = n.html || '<p><br></p>'; decorate();
   renderTags();
-  const f = S.docs.get(n.folder); $('#edfolder').textContent = f ? f.name : 'Notas'; $('#eddate').textContent = new Date(n.updated).toLocaleString('es', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+  const f = S.docs.get(n.folder); $('#edfolder').textContent = f ? f.name : 'Notas'; $('#eddate').textContent = (f && f.name ? f.name + ' · ' : '') + new Date(n.updated).toLocaleString('es', {day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'});
   const __sc=document.getElementById('edscroll'); if(__sc) __sc.scrollTop=0;
-  show('editor'); localUi(n); titleFit(); hydrateMedia(); altoDoc(); setTimeout(altoDoc, 120);
+  montarPortada(); show('editor'); localUi(n); titleFit(); hydrateMedia(); altoDoc(); setTimeout(altoDoc, 120);
   /* Nota nueva: el cursor va al titulo de una vez, sin temporizador. Con el temporizador el
      toque ya se habia cerrado y Android no abria el teclado: la nota quedaba sin donde escribir. */
   if (!n.html) { const tt = $('#title'); try { tt.focus({preventScroll: true}); tt.setSelectionRange(0, 0); } catch (e) { tt.focus(); } }
@@ -2544,7 +2578,13 @@ function clean(node) {
     if (ch.hasAttribute('style')) { const st = ch.style, keepS = []; if (st.color) keepS.push('color:' + st.color); if (st.backgroundColor && !/transparent|rgba\(0, 0, 0, 0\)/.test(st.backgroundColor)) keepS.push('background-color:' + st.backgroundColor); if (keepS.length) ch.setAttribute('style', keepS.join(';')); else ch.removeAttribute('style'); }
   });
 }
-function serialize() { const c = doc().cloneNode(true); stripHits(c); c.querySelectorAll('.bm,.imgb img,.audio *').forEach(x => x.remove()); c.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable')); c.querySelectorAll('.arrow').forEach(x => x.remove()); c.querySelectorAll('.tblwrap').forEach(w => { const t = w.querySelector('table'); w.replaceWith(t); }); clean(c); return c.innerHTML.replace(/\u200b/g, ''); }
+function serialize() { const c = doc().cloneNode(true);
+  /* La portada vive fuera del documento mientras se edita (en #coverhost), para que el
+     titulo pueda quedar encima de la foto. Al guardar vuelve a ser el primer bloque. */
+  const hc = $('#coverhost') ? $('#coverhost').querySelector('.imgb.cover') : null;
+  c.querySelectorAll('.imgb.cover').forEach(x => x.remove());
+  if (hc) c.prepend(hc.cloneNode(true));
+  stripHits(c); c.querySelectorAll('.bm,.imgb img,.audio *').forEach(x => x.remove()); c.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable')); c.querySelectorAll('.arrow').forEach(x => x.remove()); c.querySelectorAll('.tblwrap').forEach(w => { const t = w.querySelector('table'); w.replaceWith(t); }); clean(c); return c.innerHTML.replace(/\u200b/g, ''); }
 async function flushSave() {
   clearTimeout(saveT); if (!S.cur || !KEY) return; const n = S.cur;
   const html = serialize(), title = $('#title').value;
@@ -2843,6 +2883,7 @@ async function runTool(k) {
   if (k === 'att' || k === 'plus') { insertSheet(); return; }
   if (k === 'slash') { toolsSheet(); return; }
   if (k === 'rec') { $('#micbtn').click(); return; }
+  if (k === 'portada') { portadaMenu(); return; }
   if (k === 'tags') { await editTags(); return; }
   if (k === 'pastefmt') { await pegarConFormato(); return; }
   if (k === 'date') { doc().focus(); document.execCommand('insertText', false, new Date().toLocaleDateString('es', {day: 'numeric', month: 'long', year: 'numeric'})); onEdit(); return; }
@@ -2991,7 +3032,7 @@ async function addPhoto(f, kind) {
     const {blob} = await shrinkImage(f); const id = uid(); await saveBlob(id, new Uint8Array(await blob.arrayBuffer()), 'image/jpeg', f.name);
     const d = document.createElement('div'); d.className = 'imgb' + (kind === 'cover' ? ' cover' : ''); d.dataset.blob = id; d.dataset.name = f.name || 'foto.jpg'; d.dataset.size = blob.size; if (kind !== 'cover') d.dataset.cam = '1';
     d.innerHTML = kind === 'cover' ? '' : `<div class="cap2">${esc(d.dataset.name)} · ${dlSize(blob.size)} (original ${dlSize(f.size)})</div>`;
-    if (kind === 'cover') { doc().querySelectorAll('.imgb.cover').forEach(x => x.remove()); doc().prepend(d); onEdit(); } else insertBlock(d);
+    if (kind === 'cover') { doc().querySelectorAll('.imgb.cover').forEach(x => x.remove()); doc().prepend(d); montarPortada(); onEdit(); } else insertBlock(d);
     hydrateMedia(); toast('Imagen reducida a ' + dlSize(blob.size)); window.__lastImg = {orig: f.size, now: blob.size, kind};
     if (kind !== 'cover') { OCR_SRC.set(id, f); runOcr(); }
   } catch (er) { toast('No pude leer la imagen'); }
@@ -3013,13 +3054,22 @@ window.__runOcr = runOcr;
 $('#fileimg').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addPhoto(f, 'img'); };
 $('#filecam').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addPhoto(f, 'cam'); };
 $('#filecover').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await addPhoto(f, 'cover'); };
+/* Tocar la foto de portada abre el mismo menú que la herramienta Portada. */
+{ const host = $('#coverhost');
+  if (host) host.addEventListener('click', e => {
+    if (!e.target.closest('.imgb.cover')) return;
+    const rc = e.target.getBoundingClientRect();
+    menu([['Cambiar la imagen', () => $('#filecover').click()], ['Quitar la portada', quitarPortada, 'red']], rc.left + 40, rc.top + 60);
+  });
+}
 
 $('#fileany').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return; const id = uid(); await saveBlob(id, new Uint8Array(await f.arrayBuffer()), f.type || 'application/octet-stream', f.name);
   const d = document.createElement('div'); d.className = 'filec'; d.dataset.blob = id; d.dataset.name = f.name; d.dataset.size = f.size; d.dataset.mime = f.type; d.innerHTML = `<i></i><b>${esc(f.name)}</b><small>${dlSize(f.size)}</small>`; insertBlock(d);
 };
 async function hydrateMedia() {
-  for (const d of doc().querySelectorAll('.imgb[data-blob]')) { if (d.querySelector('img')) continue; const b = await loadBlob(d.dataset.blob); const im = document.createElement('img'); if (b) im.src = URL.createObjectURL(new Blob([b.bytes], {type: b.mime})); else im.alt = 'Imagen aún no descargada (sin internet)'; d.prepend(im); }
+  const portada = $('#coverhost') ? [...$('#coverhost').querySelectorAll('.imgb[data-blob]')] : [];
+  for (const d of [...doc().querySelectorAll('.imgb[data-blob]'), ...portada]) { if (d.querySelector('img')) continue; const b = await loadBlob(d.dataset.blob); const im = document.createElement('img'); if (b) im.src = URL.createObjectURL(new Blob([b.bytes], {type: b.mime})); else im.alt = 'Imagen aún no descargada (sin internet)'; d.prepend(im); }
   for (const a of doc().querySelectorAll('.audio[data-blob]')) { if (!a.querySelector('.play')) a.innerHTML = `<span class="play"></span><span class="bars"></span><span class="dur">${fmtT(+a.dataset.dur || 0)}</span>`; a.contentEditable = 'false'; }
   for (const a of doc().querySelectorAll('.audio[data-blob]')) { if (+a.dataset.dur > 0) continue; const bb = await loadBlob(a.dataset.blob); if (!bb) continue; try { const au = new Audio(); au.preload = 'metadata'; au.src = URL.createObjectURL(new Blob([bb.bytes], {type: bb.mime})); await new Promise(r => { au.onloadedmetadata = r; au.onerror = r; setTimeout(r, 2500); }); if (au.duration && isFinite(au.duration) && au.duration > 0) { a.dataset.dur = au.duration.toFixed(1); const dd = a.querySelector('.dur'); if (dd) dd.textContent = fmtT(au.duration); onEdit(); } } catch (e) {} }
   for (const a of doc().querySelectorAll('.audio[data-blob]')) paintAttName(a);

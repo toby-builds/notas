@@ -558,3 +558,25 @@ body.tbedit .tbDone{padding:0 10px;font-size:14px}
 #tagscr .top{position:static;background:transparent;border:0}
 #tagscr #tagq{display:block;width:calc(100% - 32px);margin:0 16px 12px;height:40px;border-radius:12px;background:var(--field);border:0;padding:0 12px;color:var(--ink);font-size:15px}
 #tagscr #tagrows{display:block}
+
+/* ---------- Portada (opción A): foto a todo el ancho, título encima, texto debajo ----------
+   La foto va pegada a los dos bordes, el título se escribe sobre ella y el texto queda debajo.
+   La portada sale del documento mientras se edita (vive en #coverhost) y vuelve a ser el
+   primer bloque al guardar, así el título puede quedar encima sin mover el resto. */
+:root{--coverH:clamp(200px,33vh,330px)}
+#coverhost{position:relative;margin:0 -16px;height:var(--coverH);overflow:hidden;background:var(--field)}
+#coverhost.hidden{display:none}
+#coverhost .imgb.cover{border-radius:0;width:100%;height:100%;margin:0;overflow:hidden}
+#coverhost .imgb.cover img{width:100%;height:100%;object-fit:cover;display:block}
+#coverhost .scrim{position:absolute;left:0;right:0;bottom:0;height:66%;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,0) 0%,rgba(0,0,0,.28) 45%,rgba(0,0,0,.72) 100%)}
+#coverhost .scrub{position:absolute;left:0;right:0;top:0;height:112px;pointer-events:none;background:linear-gradient(to bottom,rgba(0,0,0,.34),rgba(0,0,0,0))}
+#editor.conportada .top{position:absolute;left:0;right:0;top:env(safe-area-inset-top);z-index:6;padding-top:8px}
+#editor.conportada .top .cbtn{background:rgba(0,0,0,.42);box-shadow:0 1px 6px rgba(0,0,0,.28)}
+#editor.conportada .top .cbtn svg{stroke:#fff}
+#editor.conportada .trow{position:relative;z-index:2;margin-top:calc(-1 * var(--coverH));height:var(--coverH);align-items:flex-end;padding:0 0 16px 3px}
+#editor.conportada .eddate{margin:12px 0 12px 2px}
+#editor.conportada #title{color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.5)}
+#editor.conportada #title::placeholder{color:rgba(255,255,255,.82)}
+/* Cada carpeta con su imagen ilustrativa en la lista de carpetas */
+.row2 .fimg{width:38px;height:38px;border-radius:10px;overflow:hidden;flex:none;background:var(--field);box-shadow:0 0 0 1px var(--line)}
+.row2 .fimg img{width:100%;height:100%;object-fit:cover;display:block}
