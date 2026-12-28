@@ -817,7 +817,10 @@ public class MainActivity extends android.app.Activity {
         /* JADX INFO: renamed from: lambda$prompt$4$app-avisos-notas-MainActivity$Bridge, reason: not valid java name */
         /* synthetic */ void m5lambda$prompt$4$appavisosnotasMainActivity$Bridge(final boolean z, javax.crypto.Cipher cipher, final java.lang.String str) {
             try {
-                android.hardware.biometrics.BiometricPrompt.Builder subtitle = new android.hardware.biometrics.BiometricPrompt.Builder(app.avisos.notas.MainActivity.this).setTitle("Notas").setSubtitle(z ? "Activa la huella" : "Desbloquear con huella");
+                /* La carpeta con clave dice su nombre en el dialogo; el resto, lo de siempre. */
+                java.lang.String sub = z ? "Activa la huella" : ((bioSub == null || bioSub.length() == 0) ? "Desbloquear con huella" : bioSub);
+                bioSub = null;
+                android.hardware.biometrics.BiometricPrompt.Builder subtitle = new android.hardware.biometrics.BiometricPrompt.Builder(app.avisos.notas.MainActivity.this).setTitle("Notas").setSubtitle(sub);
                 if (android.os.Build.VERSION.SDK_INT >= 30) {
                     subtitle.setAllowedAuthenticators(15);
                 }
@@ -879,6 +882,15 @@ public class MainActivity extends android.app.Activity {
             } catch (java.lang.Throwable th) {
                 res(false, "enroll: " + th);
             }
+        }
+
+        private java.lang.String bioSub = null;
+
+        /* Igual que bioUnlock, pero el dialogo dice que carpeta se esta abriendo. */
+        @android.webkit.JavascriptInterface
+        public void bioUnlockFor(java.lang.String str) {
+            this.bioSub = str;
+            bioUnlock();
         }
 
         @android.webkit.JavascriptInterface
