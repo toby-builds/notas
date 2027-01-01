@@ -3247,6 +3247,7 @@ function panel(t) {
   if (t === 'brush' || t === 'mark') { fmtPanel('color'); return; }
   selSnapshot();
   const p = $('#panel'); if (!p.classList.contains('hidden') && p.dataset.t === t) { closeMenus(); return; } p.dataset.t = t;
+  p.classList.remove('hidden'); p.onpointerdown = e => e.preventDefault();
   if (t === 'H') p.innerHTML = '<div class="cap3">TÍTULO</div><div class="hs"><span data-h="H1">H1</span><span data-h="H2">H2</span><span data-h="H3">H3</span><span data-h="H4">H4</span><span data-h="H5">H5</span><span data-h="H6">H6</span><span data-h="P">Texto</span><button class="pill" id="hcopy">Copiar enlace aquí</button></div>';
   else if (t === 'emoji') p.innerHTML = '<div class="cap3">EMOJI</div><div class="emg">' + EMOJIS.map(x => `<span>${x}</span>`).join('') + '</div>';
   else if (t === 'bg') p.innerHTML = '<div class="cap3">FONDO DEL PÁRRAFO</div><div class="sw" id="swg">' + COLS.map(c => `<i data-c="${c[0]}" aria-label="${c[1]}" style="background:${c[0] === 'n' ? 'transparent' : 'var(--cd-' + c[0] + ')'};${c[0] === 'n' ? 'box-shadow:inset 0 0 0 1px var(--line)' : ''}"></i>`).join('') + '</div>';
